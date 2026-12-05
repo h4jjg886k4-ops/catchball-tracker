@@ -1,5 +1,6 @@
 import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from './constants';
 import { normalizeDrawing } from './courtOrientation';
+import { countExcellentDefences } from './courtAnnotations';
 
 const ATTACK_ERR_TYPES = new Set([T.ATTACK_OUT, T.ATTACK_STEPS, T.ATTACK_BLOCKED]);
 // Every event type counted as a player mistake (matches totalMistakes below)
@@ -27,7 +28,8 @@ export function attackEfficiency({ kills, errors, blocked, cont }) {
   return { attempts, eff: attempts > 0 ? (kills - errors - blocked) / attempts : null };
 }
 
-export function calcAdvancedPlayerStats(playerId, events) {
+// `sets` (optional) adds tags from +1 board drawings, e.g. excellent defences
+export function calcAdvancedPlayerStats(playerId, events, sets = null) {
   const ev = events.filter(e => e.playerId === playerId);
 
   const wins2nd       = ev.filter(e => e.type === T.ATTACK_WIN_2ND).length;
@@ -88,6 +90,7 @@ export function calcAdvancedPlayerStats(playerId, events) {
     aces, blocks, blockTouches, serveErrors,
     defenseError, setError, blockMistake, blockError, defenceLocationError, attackNetTouch,
     defenseSuccess, serveIn, totalActions,
+    excellentDefences: sets ? countExcellentDefences(playerId, sets) : 0,
   };
 }
 
@@ -250,6 +253,7 @@ export function calcContributionParts(stats) {
     stats.aces * 2 +
     stats.blocks * 2 +
     stats.blockTouches * 1 +
+    (stats.excellentDefences || 0) * 1 +
     (stats.cont2nd + stats.cont3rd) * 0.5;
   const neg =
     stats.serveErrors +

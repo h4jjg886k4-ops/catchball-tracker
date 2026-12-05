@@ -4,7 +4,9 @@ import { Undo2, Trash2, Check, ArrowUpDown, X, Tag } from 'lucide-react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { COURT_ORIENTATION, isFlipped, mirrorPaths, mirrorPoint } from '../../utils/courtOrientation';
-import { PLAYER_ERROR_TYPES, defaultPlayerPositions } from '../../utils/courtAnnotations';
+import {
+  PLAYER_ERROR_TYPES, defaultPlayerPositions, EXCELLENT_DEFENCE, DEFENCE_ZONES, zoneForPoint, zoneLabel,
+} from '../../utils/courtAnnotations';
 import { sideLabelsFor } from '../../utils/teamLabels';
 
 const COURT_COLOR = '#1a3a5c';
@@ -208,6 +210,8 @@ export default function CourtDrawModal() {
   const [movedAny, setMovedAny]         = useState(false);
   const [playerErrors, setPlayerErrors] = useState([]); // [{ playerId, errorType }]
   const [panelFor, setPanelFor]         = useState(null);  // player whose error panel is open
+  const [positives, setPositives]       = useState([]);    // [{ playerId, type, position, zone }] — raw canvas coords
+  const [pickDefenceFor, setPickDefenceFor] = useState(null); // waiting for "where was the defence made?"
   const [ball, setBall]                 = useState(null);  // { x, y } once the 🏐 has been placed
   const dragRef = useRef(null);
 
@@ -266,6 +270,12 @@ export default function CourtDrawModal() {
 
   function onStart(e) {
     e.preventDefault();
+    // Picking where an excellent defence was made: the tap marks the spot, no drawing
+    if (pickDefenceFor) {
+      const pos = getPos(e);
+      setDefenceLocation(pickDefenceFor, pos, zoneForPoint(flipped ? mirrorPoint(pos) : pos));
+      return;
+    }
     setPanelFor(null);
     if (isEraser) {
       const pos = getPos(e);
@@ -364,6 +374,27 @@ export default function CourtDrawModal() {
     dragRef.current = null;
   }
 
+  // Excellent defence: separate from errors (a player can have both on one point)
+  function toggleExcellentDefence(playerId) {
+    if (positives.some(p => p.playerId === playerId && p.type === EXCELLENT_DEFENCE)) {
+      setPositives(prev => prev.filter(p => !(p.playerId === playerId && p.type === EXCELLENT_DEFENCE)));
+      setPickDefenceFor(null);
+    } else {
+      setPositives(prev => [...prev, { playerId, type: EXCELLENT_DEFENCE, position: null, zone: null }]);
+      setPickDefenceFor(playerId);
+    }
+  }
+
+  function setDefenceLocation(playerId, position, zone) {
+    setPositives(prev => prev.map(p => (p.playerId === playerId && p.type === EXCELLENT_DEFENCE ? { ...p, position, zone } : p)));
+    setPickDefenceFor(null);
+  }
+
+  function pickZone(playerId, zone) {
+    const c = zone.center;   // zone centres assume my team at the bottom
+    setDefenceLocation(playerId, flipped ? mirrorPoint(c) : { ...c }, zone.id);
+  }
+
   function toggleError(playerId, errorType) {
     setPlayerErrors(prev => prev.some(e => e.playerId === playerId && e.errorType === errorType)
       ? prev.filter(e => !(e.playerId === playerId && e.errorType === errorType))
@@ -376,6 +407,7 @@ export default function CourtDrawModal() {
     setCurrentPath(null);
     setPlayerPos(prev => Object.fromEntries(Object.entries(prev).map(([id, pt]) => [id, mirrorPoint(pt)])));
     setBall(prev => (prev ? mirrorPoint(prev) : prev));
+    setPositives(prev => prev.map(p => (p.position ? { ...p, position: mirrorPoint(p.position) } : p)));
     dispatch({
       type: 'SET_COURT_ORIENTATION',
       orientation: flipped ? COURT_ORIENTATION.NORMAL : COURT_ORIENTATION.FLIPPED,
@@ -405,6 +437,7 @@ export default function CourtDrawModal() {
     const annotations = isManual ? {
       playerPositions: movedAny ? Object.entries(playerPos).map(([playerId, pt]) => ({ playerId, x: pt.x, y: pt.y })) : [],
       playerErrors,
+      playerPositive: positives,
       ...(ball ? { ballLanding: ball } : {}),
     } : {};
     dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, imageData, ...annotations });
@@ -484,6 +517,7 @@ export default function CourtDrawModal() {
           const player = players.find(p => p.id === playerId);
           if (!player) return null;
           const tags = playerErrors.filter(e => e.playerId === playerId);
+          const greatDef = positives.find(p => p.playerId === playerId && p.type === EXCELLENT_DEFENCE);
           const open = panelFor === playerId;
           return (
             <button
@@ -509,8 +543,13 @@ export default function CourtDrawModal() {
               }`}>
                 <Tag size={10} strokeWidth={3} />
               </span>
-              {tags.length > 0 && (
+              {(tags.length > 0 || greatDef) && (
                 <span className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 flex gap-0.5 pointer-events-none">
+                  {greatDef && (
+                    <span className="px-1 rounded bg-green-600 text-[9px] leading-[14px] font-bold whitespace-nowrap">
+                      {t('excellentDefShort')}
+                    </span>
+                  )}
                   {tags.map(tg => (
                     <span key={tg.errorType} className="px-1 rounded bg-red-600 text-[9px] leading-[14px] font-bold whitespace-nowrap">
                       {t(PLAYER_ERROR_TYPES.find(p => p.type === tg.errorType)?.shortKey ?? 'errorsLabel')}
@@ -521,6 +560,15 @@ export default function CourtDrawModal() {
             </button>
           );
         })}
+
+        {/* Where each excellent defence was made */}
+        {isManual && positives.filter(p => p.position).map(p => (
+          <span
+            key={`def-${p.playerId}`}
+            className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-green-500 border-2 border-white pointer-events-none"
+            style={{ left: `${p.position.x * 100}%`, top: `${p.position.y * 100}%` }}
+          />
+        ))}
 
         {/* Ball marker: drag it to where the ball landed / went out */}
         {isManual && (
@@ -547,8 +595,12 @@ export default function CourtDrawModal() {
       {/* Error panel for the tapped player */}
       {isManual && panelFor && (() => {
         const player = players.find(p => p.id === panelFor);
+        const greatDef = positives.find(p => p.playerId === panelFor && p.type === EXCELLENT_DEFENCE);
+        const picking = pickDefenceFor === panelFor;
+        // While picking a spot, keep my half of the court visible and tappable
+        const atTop = picking && !flipped;
         return (
-          <div className="absolute inset-x-2 bottom-2 z-20 rounded-2xl border border-amber-600/70 bg-slate-800 p-3 shadow-2xl animate-slide-up">
+          <div className={`absolute inset-x-2 z-20 rounded-2xl border border-amber-600/70 bg-slate-800 p-3 shadow-2xl animate-slide-up ${atTop ? 'top-2' : 'bottom-2'}`}>
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-9 h-9 rounded-full bg-blue-700 border-2 border-blue-200 flex items-center justify-center text-white font-black flex-shrink-0" dir="ltr">
@@ -562,7 +614,7 @@ export default function CourtDrawModal() {
               <button
                 type="button"
                 className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center text-slate-200 flex-shrink-0"
-                onClick={() => setPanelFor(null)}
+                onClick={() => { setPanelFor(null); setPickDefenceFor(null); }}
                 aria-label={t('closeBtn')}
               >
                 <X size={20} />
@@ -587,6 +639,59 @@ export default function CourtDrawModal() {
                 );
               })}
             </div>
+
+            {/* Positive tag — separate from the red error toggles */}
+            <button
+              type="button"
+              aria-pressed={!!greatDef}
+              className={`w-full mt-2 min-h-[52px] px-3 rounded-xl border-2 text-sm font-bold flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] ${
+                greatDef ? 'bg-green-700 border-green-400 text-white' : 'bg-slate-700 border-green-800 text-green-300 hover:bg-slate-600'
+              }`}
+              onClick={() => toggleExcellentDefence(panelFor)}
+            >
+              <Check size={16} /> {t('excellentDefence')}
+              {greatDef?.zone && <span className="font-normal opacity-90">· {zoneLabel(greatDef.zone, t)}</span>}
+            </button>
+
+            {greatDef && (
+              <div className="mt-2 rounded-xl bg-slate-900/60 border border-green-900 p-2">
+                <div className="text-green-300 text-sm font-semibold">{t('whereWasDefence')}</div>
+                <div className="text-slate-400 text-xs mb-2">{picking ? t('tapCourtOrZone') : t('changeDefenceSpot')}</div>
+                <div className="grid grid-cols-5 gap-1.5 mb-1.5">
+                  {DEFENCE_ZONES.filter(z => z.labelKey).map(z => (
+                    <button
+                      key={z.id}
+                      type="button"
+                      className={`min-h-[44px] rounded-lg text-sm font-semibold border ${
+                        greatDef.zone === z.id ? 'bg-green-700 border-green-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-100'
+                      }`}
+                      onClick={() => pickZone(panelFor, z)}
+                    >
+                      {t(z.labelKey)}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-6 gap-1.5" dir="ltr">
+                  {DEFENCE_ZONES.filter(z => !z.labelKey).map(z => (
+                    <button
+                      key={z.id}
+                      type="button"
+                      className={`min-h-[44px] rounded-lg text-sm font-bold border ${
+                        greatDef.zone === z.id ? 'bg-green-700 border-green-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-100'
+                      }`}
+                      onClick={() => pickZone(panelFor, z)}
+                    >
+                      {z.label}
+                    </button>
+                  ))}
+                </div>
+                {!picking && (
+                  <button type="button" className="mt-1.5 text-xs text-green-400 underline" onClick={() => setPickDefenceFor(panelFor)}>
+                    {t('tapCourtAgain')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         );
       })()}

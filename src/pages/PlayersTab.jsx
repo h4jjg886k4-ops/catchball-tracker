@@ -53,7 +53,7 @@ function setsPlayed(playerId, sets) {
 }
 
 function buildRows(players, events, sets) {
-  const ranked = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, events) })));
+  const ranked = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, events, sets) })));
   return ranked.map(({ player, stats, score }) => {
     const { pos, neg } = calcContributionParts(stats);
     const serveAttempts = stats.aces + stats.serveIn + stats.serveErrors;

@@ -11,7 +11,8 @@ export function isPlayerReferenced(match, playerId) {
 
   const inDrawing = d =>
     (d.playerPositions || []).some(p => p.playerId === playerId) ||
-    (d.playerErrors || []).some(e => e.playerId === playerId);
+    (d.playerErrors || []).some(e => e.playerId === playerId) ||
+    (d.playerPositive || []).some(e => e.playerId === playerId);
 
   return (match.sets || []).some(set =>
     inRotation(set.rotation) ||

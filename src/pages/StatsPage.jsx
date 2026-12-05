@@ -36,7 +36,7 @@ function SetCard({ set, setNum, players, t }) {
   const setEvents = set.events || [];
 
   // Same contribution ranking as everywhere else; only players active in this set
-  const topPlayers = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, setEvents) })))
+  const topPlayers = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, setEvents, [set]) })))
     .map(({ player }) => ({ player, stats: calcPlayerStats(player.id, setEvents) }))
     .filter(({ stats }) => stats.totalEvents > 0)
     .slice(0, 4);
@@ -146,7 +146,7 @@ export default function StatsPage({ sharedMatch = null }) {
   const teamStats = calcTeamStats(filteredSets);
 
   // Top contributors use the shared contribution ranking (same as Players & Analysis tabs)
-  const rankedPlayers = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, filteredEvents) })));
+  const rankedPlayers = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, filteredEvents, filteredSets) })));
   const bestPlayer = pickBestPlayer(rankedPlayers);
 
   async function handleExportExcel() {

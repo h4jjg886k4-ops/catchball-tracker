@@ -18,7 +18,7 @@ import {
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS } from '../utils/constants';
-import { findDrawingForEvent, playerErrorLabelKey } from '../utils/courtAnnotations';
+import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { describeManualScore } from '../utils/teamLabels';
 import EffValue from '../components/ui/EffValue';
@@ -1052,6 +1052,7 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
       ...e,
       setNum: si + 1,
       taggedErrors: findDrawingForEvent(set, e)?.playerErrors || [],
+      taggedGood: findDrawingForEvent(set, e)?.playerPositive || [],
     }))
   );
 
@@ -1102,6 +1103,14 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
                 </div>
               </div>
               {/* Player errors tagged on the manual +1 court popup */}
+              {ev.taggedGood.map((pg, j) => {
+                const tp = playerMap[pg.playerId];
+                return (
+                  <div key={`g${j}`} className="ps-16 text-[10px] text-green-300 truncate">
+                    ✓ {tp ? `#${tp.number} ${tp.name}` : '—'} · {describePositiveTag(pg, t)}
+                  </div>
+                );
+              })}
               {ev.taggedErrors.map((pe, j) => {
                 const tp = playerMap[pe.playerId];
                 return (
@@ -1138,8 +1147,8 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
   // ── All computed stats use filteredEvents ───────────────────────────────────
   const playerAdvancedList = useMemo(() =>
-    players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, filteredEvents) })),
-    [players, filteredEvents]
+    players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, filteredEvents, filteredSets) })),
+    [players, filteredEvents, filteredSets]
   );
 
   const ranked     = useMemo(() => rankByContribution(playerAdvancedList), [playerAdvancedList]);

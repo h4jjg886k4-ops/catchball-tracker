@@ -13,24 +13,75 @@ export function playerErrorLabelKey(errorType) {
   return PLAYER_ERROR_TYPES.find(e => e.type === errorType)?.labelKey ?? null;
 }
 
-// Normalized canvas coords of P1–P6 on my half (bottom) of the court-draw canvas
-const ROTATION_SPOTS = [
-  { x: 0.8, y: 0.84 }, // P1 back right
-  { x: 0.8, y: 0.62 }, // P2 front right
-  { x: 0.5, y: 0.62 }, // P3 front middle
-  { x: 0.2, y: 0.62 }, // P4 front left
-  { x: 0.2, y: 0.84 }, // P5 back left
-  { x: 0.5, y: 0.84 }, // P6 back middle
+// Defensive starting formation on my half of the +1 board, in normalized canvas
+// coords with my team at the bottom (net at y = 0.5, back line ≈ 0.98).
+// Indexed by rotation slot: the player in P4 takes the left blocker spot, etc.
+export const DEFENSIVE_FORMATION = [
+  { x: 0.82, y: 0.74 }, // P1 — middle line, right
+  { x: 0.82, y: 0.53 }, // P2 — blocker at the net, right
+  { x: 0.50, y: 0.53 }, // P3 — blocker at the net, center
+  { x: 0.18, y: 0.53 }, // P4 — blocker at the net, left
+  { x: 0.18, y: 0.74 }, // P5 — middle line, left
+  { x: 0.50, y: 0.95 }, // P6 — back line, center
 ];
 
 // { [playerId]: { x, y } } for everyone in the rotation, in the canvas's current orientation
 export function defaultPlayerPositions(rotation, flipped) {
   const positions = {};
   (rotation || []).forEach((id, i) => {
-    if (!id || !ROTATION_SPOTS[i]) return;
-    positions[id] = flipped ? mirrorPoint(ROTATION_SPOTS[i]) : { ...ROTATION_SPOTS[i] };
+    if (!id || !DEFENSIVE_FORMATION[i]) return;
+    positions[id] = flipped ? mirrorPoint(DEFENSIVE_FORMATION[i]) : { ...DEFENSIVE_FORMATION[i] };
   });
   return positions;
+}
+
+// ── Positive tags (excellent defence) ─────────────────────────────────────────
+export const EXCELLENT_DEFENCE = 'excellent_defence';
+
+// Pickable defence zones on my half (my team at the bottom). Front row runs from
+// the net (0.5) to the attack line (≈0.74), back row from there to the back line.
+export const DEFENCE_ZONES = [
+  { id: 'left',   labelKey: 'zoneLeft',   center: { x: 0.18, y: 0.74 } },
+  { id: 'center', labelKey: 'zoneCenter', center: { x: 0.50, y: 0.74 } },
+  { id: 'right',  labelKey: 'zoneRight',  center: { x: 0.82, y: 0.74 } },
+  { id: 'front',  labelKey: 'zoneFront',  center: { x: 0.50, y: 0.62 } },
+  { id: 'back',   labelKey: 'zoneBack',   center: { x: 0.50, y: 0.86 } },
+  { id: 'P1', label: 'P1', center: { x: 0.82, y: 0.86 } },
+  { id: 'P2', label: 'P2', center: { x: 0.82, y: 0.62 } },
+  { id: 'P3', label: 'P3', center: { x: 0.50, y: 0.62 } },
+  { id: 'P4', label: 'P4', center: { x: 0.18, y: 0.62 } },
+  { id: 'P5', label: 'P5', center: { x: 0.18, y: 0.86 } },
+  { id: 'P6', label: 'P6', center: { x: 0.50, y: 0.86 } },
+];
+
+// P-zone for a tapped point (my team at the bottom); null if it's on the opponent half
+export function zoneForPoint(pt) {
+  if (!pt || pt.y < 0.5) return null;
+  const col = pt.x < 1 / 3 ? 0 : pt.x < 2 / 3 ? 1 : 2;
+  const front = pt.y < 0.74;
+  return front ? ['P4', 'P3', 'P2'][col] : ['P5', 'P6', 'P1'][col];
+}
+
+// "Excellent defence (Left)" for a positive tag
+export function describePositiveTag(tag, t) {
+  const zone = zoneLabel(tag.zone, t);
+  return zone ? `${t('excellentDefence')} (${zone})` : t('excellentDefence');
+}
+
+export function zoneLabel(zoneId, t) {
+  const z = DEFENCE_ZONES.find(d => d.id === zoneId);
+  return z ? (z.labelKey ? t(z.labelKey) : z.label) : null;
+}
+
+// Excellent defences per player in the given sets (tags on +1 board drawings)
+export function countExcellentDefences(playerId, sets) {
+  let n = 0;
+  for (const set of sets || []) {
+    for (const d of [...(set.attackDrawings || []), ...(set.blockingDrawings || [])]) {
+      n += (d.playerPositive || []).filter(p => p.playerId === playerId && p.type === EXCELLENT_DEFENCE).length;
+    }
+  }
+  return n;
 }
 
 // The drawing saved for a given event (manual +1 drawings carry the event's id)

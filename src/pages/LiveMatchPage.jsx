@@ -6,7 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { VIEWS, EVENT_TYPES as T, EVENT_CONFIG, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from '../utils/constants';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { calcPlayerStats } from '../utils/stats';
-import { findDrawingForEvent, playerErrorLabelKey } from '../utils/courtAnnotations';
+import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag } from '../utils/courtAnnotations';
 import { describeManualScore } from '../utils/teamLabels';
 import ScoreHeader from '../components/ui/ScoreHeader';
 import SubstitutionModal from '../components/modals/SubstitutionModal';
@@ -210,7 +210,9 @@ export default function LiveMatchPage() {
                 const isManual = ev.type === 'manual_score';
                 const isHome = HOME_SCORE_EVENTS.has(ev.type) || (isManual && ev.scoringTeam === 'home');
                 const isOpp  = OPPONENT_SCORE_EVENTS.has(ev.type) || (isManual && ev.scoringTeam === 'opponent');
-                const taggedErrors = findDrawingForEvent(currentSet, ev)?.playerErrors || [];
+                const evDrawing    = findDrawingForEvent(currentSet, ev);
+                const taggedErrors = evDrawing?.playerErrors || [];
+                const taggedGood   = evDrawing?.playerPositive || [];
                 const scoreColor = isHome ? 'text-green-400' : isOpp ? 'text-red-400' : 'text-slate-600';
                 const scoreMark  = isHome ? '+1' : isOpp ? '-1' : '•';
                 const timeStr = new Date(ev.timestamp).toLocaleTimeString([], {
@@ -261,6 +263,14 @@ export default function LiveMatchPage() {
                         <div className="text-[10px] text-slate-500 truncate">{subLine}</div>
                       )}
                       {/* Player errors tagged on the manual +1 court popup */}
+                      {taggedGood.map((pg, i) => {
+                        const p = players.find(pl => pl.id === pg.playerId);
+                        return (
+                          <div key={`g${i}`} className="text-[10px] text-green-300 truncate">
+                            ✓ {p ? `#${p.number} ${p.name}` : '—'} · {describePositiveTag(pg, t)}
+                          </div>
+                        );
+                      })}
                       {taggedErrors.map((pe, i) => {
                         const p = players.find(pl => pl.id === pe.playerId);
                         return (

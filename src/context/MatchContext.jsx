@@ -325,6 +325,7 @@ function reducer(state, action) {
         ...(action.playerPositions?.length ? { playerPositions: action.playerPositions } : {}),
         ...(action.playerErrors?.length ? { playerErrors: action.playerErrors } : {}),
         ...(action.ballLanding ? { ballLanding: action.ballLanding } : {}),
+        ...(action.playerPositive?.length ? { playerPositive: action.playerPositive } : {}),
       };
       const isBlockingMistake = pendingCourtDraw.eventType === 'block_mistake';
       const updatedSet = isBlockingMistake
@@ -675,9 +676,15 @@ function reducer(state, action) {
       const swapIn = rot => (Array.isArray(rot) && rot.includes(fromId) && !rot.includes(toId)
         ? rot.map(id => (id === fromId ? toId : id))
         : rot);
-      const swapErrors = d => (d.playerErrors?.some(e => e.playerId === fromId)
-        ? { ...d, playerErrors: d.playerErrors.map(e => (e.playerId === fromId ? { ...e, playerId: toId } : e)) }
-        : d);
+      const swapTags = list => list?.map(e => (e.playerId === fromId ? { ...e, playerId: toId } : e));
+      const swapErrors = d => (
+        d.playerErrors?.some(e => e.playerId === fromId) || d.playerPositive?.some(e => e.playerId === fromId)
+          ? {
+            ...d,
+            ...(d.playerErrors ? { playerErrors: swapTags(d.playerErrors) } : {}),
+            ...(d.playerPositive ? { playerPositive: swapTags(d.playerPositive) } : {}),
+          }
+          : d);
       const sets = match.sets.map(set => ({
         ...set,
         rotation: swapIn(set.rotation),

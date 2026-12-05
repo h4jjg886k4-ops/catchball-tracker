@@ -220,6 +220,22 @@ function drawBallLandings(ctx, drawings, w, h) {
   });
 }
 
+// Green dots where excellent defences were made (normalized to opponent-on-top)
+function drawExcellentDefences(ctx, drawings, w, h) {
+  drawings.forEach(raw => {
+    (normalizeDrawing(raw).playerPositive || []).forEach(p => {
+      if (!p.position) return;
+      ctx.save();
+      ctx.fillStyle = '#0ca30c';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.position.x * w, p.position.y * h, 7, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+  });
+}
+
 function drawLegend(ctx, w, h) {
   const padX = 10, padY = 10;
   const bw = 148, bh = 52;
@@ -288,6 +304,7 @@ export default function HeatmapModal() {
     if (activeDrawings.length > 0) {
       generateArrows(ctx, activeDrawings, canvas.width, canvas.height);
       drawBallLandings(ctx, activeDrawings, canvas.width, canvas.height);
+      drawExcellentDefences(ctx, activeDrawings, canvas.width, canvas.height);
       drawLegend(ctx, canvas.width, canvas.height);
     }
   }, [showHeatmap, activeTab, attackDrawings.length, blockingDrawings.length]);
