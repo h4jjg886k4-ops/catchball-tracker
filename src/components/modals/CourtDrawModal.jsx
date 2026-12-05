@@ -453,7 +453,7 @@ export default function CourtDrawModal() {
   if (!showCourtDraw) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900 animate-fade-in">
+    <div className="safe-screen fixed inset-0 z-50 flex flex-col bg-slate-900 animate-fade-in">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <div>
@@ -603,7 +603,7 @@ export default function CourtDrawModal() {
         // While picking a spot, keep my half of the court visible and tappable
         const atTop = picking && !flipped;
         return (
-          <div className={`absolute inset-x-2 z-20 rounded-2xl border border-amber-600/70 bg-slate-800 p-3 shadow-2xl animate-slide-up ${atTop ? 'top-2' : 'bottom-2'}`}>
+          <div className={`absolute inset-x-2 z-20 rounded-2xl border border-amber-600/70 bg-slate-800 p-3 shadow-2xl animate-slide-up ${atTop ? 'top-[calc(env(safe-area-inset-top)+0.5rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+0.5rem)]'}`}>
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-9 h-9 rounded-full bg-blue-700 border-2 border-blue-200 flex items-center justify-center text-white font-black flex-shrink-0" dir="ltr">

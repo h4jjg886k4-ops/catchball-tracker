@@ -20,7 +20,7 @@ function LangToggle() {
   return (
     <button
       onClick={() => setLang(lang === 'en' ? 'he' : 'en')}
-      className="fixed top-2 left-2 z-50 px-3 py-1 rounded-full bg-slate-700 border border-slate-600 text-slate-200 text-sm font-bold hover:bg-slate-600 transition-colors shadow-lg"
+      className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-[calc(env(safe-area-inset-left)+0.5rem)] z-50 px-3 py-1 rounded-full bg-slate-700 border border-slate-600 text-slate-200 text-sm font-bold hover:bg-slate-600 transition-colors shadow-lg"
       style={{ direction: 'ltr' }}
     >
       {t('langToggleLabel')}
@@ -34,7 +34,7 @@ function AppContent() {
 
   if (dataLoading) {
     return (
-      <div className="h-screen bg-slate-900 flex items-center justify-center">
+      <div className="safe-screen h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <Loader2 size={40} className="animate-spin text-blue-400 mx-auto mb-3" />
           <p className="text-slate-400 text-sm">{t('dataLoading')}</p>
@@ -45,7 +45,7 @@ function AppContent() {
 
   if (dataError) {
     return (
-      <div className="h-screen bg-slate-900 flex items-center justify-center px-6">
+      <div className="h-screen bg-slate-900 flex items-center justify-center px-[max(1.5rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="text-center max-w-sm">
           <p className="text-red-400 mb-4">{t('dataError')}</p>
           <button
@@ -73,7 +73,7 @@ function AuthGate() {
 
   if (authLoading) {
     return (
-      <div className="h-screen bg-slate-900 flex items-center justify-center">
+      <div className="safe-screen h-screen bg-slate-900 flex items-center justify-center">
         <Loader2 size={40} className="animate-spin text-blue-400" />
       </div>
     );

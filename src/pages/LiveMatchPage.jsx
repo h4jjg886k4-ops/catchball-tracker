@@ -110,7 +110,7 @@ export default function LiveMatchPage() {
 
   if (!currentMatch) {
     return (
-      <div style={{ height: '100dvh' }} className="bg-slate-900 flex items-center justify-center">
+      <div style={{ height: '100dvh' }} className="safe-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="text-slate-400 mb-4">{t('noMatchActive')}</div>
           <button className="px-6 py-3 bg-blue-700 rounded-xl text-white" onClick={() => navigate(VIEWS.HOME)}>
@@ -180,7 +180,7 @@ export default function LiveMatchPage() {
           onClick={() => setShowEventLog(false)}
         />
         {/* Slide-up panel */}
-        <div className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 border-t-2 border-slate-700 rounded-t-2xl flex flex-col" style={{ maxHeight: '75dvh' }}>
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 border-t-2 border-slate-700 rounded-t-2xl flex flex-col pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" style={{ maxHeight: '75dvh' }}>
           {/* Header */}
           <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-slate-700">
             <div className="flex items-center gap-2">
@@ -609,7 +609,7 @@ export default function LiveMatchPage() {
   }
 
   return (
-    <div className="bg-slate-900 flex flex-col overflow-hidden" style={{ height: '100dvh' }}>
+    <div className="safe-screen bg-slate-900 flex flex-col overflow-hidden" style={{ height: '100dvh' }}>
 
       <ScoreHeader />
 

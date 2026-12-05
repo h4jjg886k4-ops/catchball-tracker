@@ -15,7 +15,7 @@ export default function HomePage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="safe-screen min-h-screen flex flex-col"
       style={{
         backgroundImage: `linear-gradient(rgba(0,0,0,0.78), rgba(0,0,0,0.78)), url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200')`,
         backgroundSize: 'cover',

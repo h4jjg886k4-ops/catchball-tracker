@@ -28,9 +28,9 @@ export default function ReassignPlayerModal({ onClose }) {
   const selectCls = 'w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 animate-fade-in" onClick={onClose}>
+    <div className="safe-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 animate-fade-in" onClick={onClose}>
       <div
-        className="bg-slate-800 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-5 animate-slide-up border border-slate-700"
+        className="bg-slate-800 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-slide-up border border-slate-700"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">

@@ -188,9 +188,9 @@ export default function RosterEditModal({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 animate-fade-in" onClick={onClose}>
+    <div className="safe-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/70 animate-fade-in" onClick={onClose}>
       <div
-        className="bg-slate-800 rounded-t-2xl w-full max-w-lg p-5 animate-slide-up border-t border-slate-700 max-h-[90vh] overflow-y-auto"
+        className="bg-slate-800 rounded-t-2xl w-full max-w-lg p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-slide-up border-t border-slate-700 max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-1">

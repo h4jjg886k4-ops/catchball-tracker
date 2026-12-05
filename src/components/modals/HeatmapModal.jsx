@@ -325,7 +325,7 @@ export default function HeatmapModal() {
   const countKey  = activeTab === 'attacks' ? 'attacksRecorded'  : 'blockingDrawingsCount';
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900 animate-fade-in">
+    <div className="safe-screen fixed inset-0 z-50 flex flex-col bg-slate-900 animate-fade-in">
 
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">

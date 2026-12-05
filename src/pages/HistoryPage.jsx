@@ -36,7 +36,7 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col">
+    <div className="safe-screen min-h-screen bg-slate-900 flex flex-col">
       <div className="flex items-center gap-3 px-4 py-4 bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <button
           className="w-9 h-9 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center transition-colors"

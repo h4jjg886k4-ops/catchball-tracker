@@ -216,8 +216,8 @@ export default function ScoreHeader() {
 
       {/* ── +1 reason menu (my team scored = opponent mistake) ─────────────── */}
       {showPointReason && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70">
-          <div className="bg-slate-800 rounded-t-2xl sm:rounded-2xl w-full max-w-sm p-4 border border-slate-600 shadow-2xl">
+        <div className="safe-overlay fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70">
+          <div className="bg-slate-800 rounded-t-2xl sm:rounded-2xl w-full max-w-sm p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border border-slate-600 shadow-2xl">
             <div className="text-white font-bold text-base mb-0.5">
               <bdi dir="ltr">+1</bdi> · {currentMatch.homeTeam.name}
             </div>
@@ -246,7 +246,7 @@ export default function ScoreHeader() {
       {/* ── Change serve modal ─────────────────────────────────────────────── */}
       {showChangeServe && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+          className="safe-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80"
           onClick={() => setShowChangeServe(false)}
         >
           <div

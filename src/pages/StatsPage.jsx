@@ -121,7 +121,7 @@ export default function StatsPage({ sharedMatch = null }) {
 
   if (!currentMatch) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="safe-screen min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <BarChart2 size={48} className="text-slate-600 mx-auto mb-4" />
           <div className="text-slate-400 mb-4">{t('noMatchData')}</div>
@@ -171,7 +171,7 @@ export default function StatsPage({ sharedMatch = null }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col">
+    <div className="safe-screen min-h-screen bg-slate-900 flex flex-col">
       {/* Header */}
       <div className="bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <div className="flex items-center justify-between px-4 py-3 relative">

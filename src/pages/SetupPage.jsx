@@ -297,7 +297,7 @@ export default function SetupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col">
+    <div className="safe-screen min-h-screen bg-slate-900 flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-4 bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <button

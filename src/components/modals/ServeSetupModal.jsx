@@ -15,7 +15,7 @@ export default function ServeSetupModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85">
+    <div className="safe-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/85">
       <div className="bg-slate-800 rounded-2xl w-full max-w-sm mx-4 p-6 border border-slate-600 shadow-2xl">
         <div className="text-center mb-6">
           <div className="text-5xl mb-3">🏐</div>

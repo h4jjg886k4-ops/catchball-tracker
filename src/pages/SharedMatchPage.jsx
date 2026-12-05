@@ -26,14 +26,14 @@ export default function SharedMatchPage({ token }) {
   }, [token]);
 
   const footer = (
-    <div className="py-4 text-center text-slate-500 text-xs bg-slate-900 border-t border-slate-800">
+    <div className="pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-slate-500 text-xs bg-slate-900 border-t border-slate-800">
       {t('sharedFooter')} <span className="font-bold text-slate-300">CatchCoach</span>
     </div>
   );
 
   if (status === 'loading') {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3">
+      <div className="safe-screen min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3">
         <Loader2 size={36} className="animate-spin text-blue-400" />
         <p className="text-slate-400 text-sm">{t('sharedLoading')}</p>
       </div>
@@ -42,7 +42,7 @@ export default function SharedMatchPage({ token }) {
 
   if (status === 'invalid') {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col">
+      <div className="safe-screen min-h-screen bg-slate-900 flex flex-col">
         <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <LinkIcon size={40} className="text-slate-600" />
           <p className="text-slate-300 font-semibold">{t('shareInvalid')}</p>

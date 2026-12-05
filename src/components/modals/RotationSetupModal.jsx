@@ -41,9 +41,9 @@ export default function RotationSetupModal({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 animate-fade-in" onClick={onClose}>
+    <div className="safe-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/75 animate-fade-in" onClick={onClose}>
       <div
-        className="bg-slate-800 rounded-t-2xl w-full max-w-lg pb-6 animate-slide-up border-t border-slate-700 max-h-[90vh] overflow-y-auto"
+        className="bg-slate-800 rounded-t-2xl w-full max-w-lg pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-slide-up border-t border-slate-700 max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-4 border-b border-slate-700">
