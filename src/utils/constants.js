@@ -80,13 +80,13 @@ export const PLAYER_ERROR_EVENTS = new Set([
   T.BLOCK_ERROR,
   T.DEFENCE_LOCATION_ERROR,
 ]);
-// A player point = a rally won by that player's own action.
+// A player point = a rally won by that player's own action. An opponent's error
+// is not credited to any of our players; it's a team-level count (Opponent errors).
 export const PLAYER_POINT_EVENTS = new Set([
   T.ACE,
   T.ATTACK_WIN_2ND,
   T.ATTACK_WIN_3RD,
   T.BLOCK,
-  T.OPPONENT_ERROR,
 ]);
 
 // Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended)

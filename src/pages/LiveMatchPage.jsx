@@ -489,7 +489,7 @@ export default function LiveMatchPage() {
             <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-700/50 pb-0.5 mb-1.5">{t('catOther')}</div>
             <div className="grid grid-cols-3 gap-1.5">
               <SmallBtn emoji="🛡️" label={t('block')}         score="+1" color="green" onClick={() => recordEvent(T.BLOCK)} />
-              <SmallBtn emoji="🎁" label={t('opponentError')} score="+1" color="green" onClick={() => recordEvent(T.OPPONENT_ERROR)} />
+              <SmallBtn emoji="🎁" label={t('opponentError')} score="+1" color="green" onClick={() => recordEvent(T.OPPONENT_ERROR, { playerId: null })} />
               <SmallBtn emoji="🏐" label={t('freeBall')}      color="slate"             onClick={() => recordEvent(T.FREE_BALL)} />
             </div>
           </div>
