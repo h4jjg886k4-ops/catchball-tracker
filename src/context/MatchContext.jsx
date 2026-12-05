@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef, useCallback, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, COURT_DRAW_EVENTS, VIEWS, EVENT_TYPES as T } from '../utils/constants';
+import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, COURT_DRAW_EVENTS, VIEWS, EVENT_TYPES as T, STATS_VERSION } from '../utils/constants';
 import { useAuth } from './AuthContext';
 import {
   saveCurrentMatchFS, loadCurrentMatchFS, clearCurrentMatchFS,
@@ -366,6 +366,8 @@ function reducer(state, action) {
         ...match,
         aiInsightsBySet:      { ...(match.aiInsightsBySet      || {}), [setKey]: insights },
         aiInsightsGeneratedAt:{ ...(match.aiInsightsGeneratedAt|| {}), [setKey]: generatedAt },
+        // the stats rules these insights were generated with (see STATS_VERSION)
+        aiInsightsStatsVersion: { ...(match.aiInsightsStatsVersion || {}), [setKey]: STATS_VERSION },
       };
       return {
         ...state,

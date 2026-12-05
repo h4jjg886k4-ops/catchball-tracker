@@ -456,6 +456,7 @@ export const translations = {
   refreshInsights:      { en: 'Regenerate', he: 'צור מחדש' },
   generateInsights:     { en: 'Generate Insights', he: 'צור תובנות' },
   regenerateInsights:   { en: 'Regenerate', he: 'צור מחדש' },
+  insightsOutdated:     { en: 'Outdated — the stats rules changed after these insights were generated, so their numbers may not match.', he: 'לא עדכני — כללי הסטטיסטיקה השתנו אחרי שהתובנות נוצרו, ולכן ייתכן שהמספרים לא תואמים.' },
   insightsGeneratedAt:  { en: 'Generated at', he: 'נוצר ב' },
   noInsightsYet:        { en: 'No insights yet for this view.', he: 'אין תובנות עדיין לתצוגה זו.' },
   secondBallLabel:      { en: '2nd Ball',             he: 'כדור 2' },

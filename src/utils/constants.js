@@ -89,6 +89,11 @@ export const PLAYER_POINT_EVENTS = new Set([
   T.BLOCK,
 ]);
 
+// Version of the stats rules. Bump it whenever counting changes so cached AI
+// insights generated under older rules are flagged as outdated (not migrated).
+// 2 = one error/points definition, board tags, manual points in rally stats.
+export const STATS_VERSION = 2;
+
 // Which team won the rally an event ended ('home' | 'opponent'), or null if the
 // rally goes on. Manual +1 points count like any other point. Every rally-based
 // stat (momentum, timeline, serve, set totals, rotation, clutch) uses this.

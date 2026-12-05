@@ -17,7 +17,7 @@ import {
   rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors, calcTeamClutch,
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
-import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS } from '../utils/constants';
+import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS, STATS_VERSION } from '../utils/constants';
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { describeManualScore } from '../utils/teamLabels';
@@ -187,7 +187,7 @@ function SummaryCards({ teamStats, bestPlayer, momentum, serveEff, serveOutcomes
 }
 
 // ── AI Insights ───────────────────────────────────────────────────────────────
-function AIInsightsSection({ insights, loading, error, noKey, generatedAt, onGenerate, t }) {
+function AIInsightsSection({ insights, loading, error, noKey, generatedAt, outdated, onGenerate, t }) {
   const timeLabel = generatedAt
     ? new Date(generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
@@ -217,6 +217,19 @@ function AIInsightsSection({ insights, loading, error, noKey, generatedAt, onGen
       )}
 
       <div className="p-4 space-y-2">
+        {outdated && insights && !loading && (
+          <div className="flex items-center justify-between gap-3 bg-amber-950/40 border border-amber-700/60 rounded-xl px-3 py-2.5">
+            <p className="text-amber-300 text-xs leading-snug">{t('insightsOutdated')}</p>
+            {onGenerate && (
+              <button
+                onClick={onGenerate}
+                className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
+              >
+                <RefreshCw size={11} /> {t('regenerateInsights')}
+              </button>
+            )}
+          </div>
+        )}
         {noKey && (
           <div className="text-slate-500 text-sm text-center py-3">{t('aiNoKey')}</div>
         )}
@@ -1248,6 +1261,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
         error={aiError}
         noKey={aiNoKey}
         generatedAt={aiGeneratedAt}
+        outdated={(currentMatch.aiInsightsStatsVersion?.[setKey] ?? 1) < STATS_VERSION}
         onGenerate={readOnly ? null : generateInsights}
         t={t}
       />
