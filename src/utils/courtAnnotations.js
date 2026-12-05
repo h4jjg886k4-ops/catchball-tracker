@@ -17,12 +17,12 @@ export function playerErrorLabelKey(errorType) {
 // coords with my team at the bottom (net at y = 0.5, back line ≈ 0.98).
 // Indexed by rotation slot: the player in P4 takes the left blocker spot, etc.
 export const DEFENSIVE_FORMATION = [
-  { x: 0.82, y: 0.74 }, // P1 — middle line, right
-  { x: 0.82, y: 0.53 }, // P2 — blocker at the net, right
-  { x: 0.50, y: 0.53 }, // P3 — blocker at the net, center
-  { x: 0.18, y: 0.53 }, // P4 — blocker at the net, left
-  { x: 0.18, y: 0.74 }, // P5 — middle line, left
-  { x: 0.50, y: 0.95 }, // P6 — back line, center
+  { x: 0.64, y: 0.68 }, // P1 — middle line, gap between center and right blockers
+  { x: 0.78, y: 0.52 }, // P2 — right blocker, just below the net
+  { x: 0.50, y: 0.52 }, // P3 — center blocker
+  { x: 0.22, y: 0.52 }, // P4 — left blocker
+  { x: 0.36, y: 0.68 }, // P5 — middle line, gap between left and center blockers
+  { x: 0.50, y: 0.88 }, // P6 — back line, centered
 ];
 
 // { [playerId]: { x, y } } for everyone in the rotation, in the canvas's current orientation
