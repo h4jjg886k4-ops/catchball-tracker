@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
-  ScatterChart, Scatter, ResponsiveContainer, LabelList,
+  ScatterChart, Scatter, ResponsiveContainer, LabelList, Cell,
 } from 'recharts';
 import {
   calcAdvancedPlayerStats, calcContributionParts, rankByContribution, pickBestPlayer,
@@ -11,6 +11,7 @@ import {
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import EffValue from '../components/ui/EffValue';
+import { calcOnCourtImpact } from '../utils/momentum';
 
 const POS_COLOR = '#0ca30c';
 const NEG_COLOR = '#d03b3b';
@@ -18,6 +19,7 @@ const NEG_COLOR = '#d03b3b';
 const METRIC_COLORS = { serve: '#199e70', attack: '#3987e5', block: '#c98500', errors: '#dc2626' };
 const SCATTER_COLOR = '#3987e5';
 const PANEL_ROW_H = 30;
+const IMPACT_SMALL_SAMPLE = 15;   // fewer rallies on court than this → small-sample note
 const NAME_COL_W = 120;
 // Recharts skips 0-length bars (and their labels/background); a sliver keeps empty rows visible
 const EMPTY_BAR = 0.0001;
@@ -215,6 +217,21 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
   const quadLabel = (key, position) => ({ value: svgLabel(t(key)), position, fill: '#64748b', fontSize: 11 });
 
   // rows are already in contribution order (rankByContribution)
+  // ── On-court impact (plus/minus while the player was on court) ────────────
+  const impact = useMemo(() => calcOnCourtImpact(sets, players), [sets, players]);
+  const [impactView, setImpactView] = useState('all');   // all | good | pressure
+  const impactRows = useMemo(() => rows
+    .map(r => ({ ...r, imp: impact.rows[r.player.id] }))
+    .filter(r => r.imp?.all.rallies > 0)
+    .sort((a, b) => (b.imp.all.per10 ?? -99) - (a.imp.all.per10 ?? -99)), [rows, impact]);
+  const impactChart = useMemo(() => impactRows
+    .filter(r => r.imp[impactView].rallies > 0)
+    .map(r => {
+      const b = r.imp[impactView];
+      return { name: `#${r.player.number} ${r.player.name}`, per10: b.per10, label: `${fmtScore(b.per10)} (${b.rallies})`, small: b.rallies < IMPACT_SMALL_SAMPLE };
+    })
+    .sort((a, b) => b.per10 - a.per10), [impactRows, impactView]);
+
   const barData = useMemo(() => rows
     .map(r => ({
       name: `#${r.player.number} ${r.player.name}`,
@@ -326,6 +343,108 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
           </table>
         </div>
         <div className="px-3 py-1.5 border-t border-slate-700/60 text-slate-500 text-[10px]">{t('playersTableKey')}</div>
+      </div>
+
+      {/* 1b. On-court impact: plus/minus while on court, next to the contribution score */}
+      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden" data-impact>
+        <div className="px-4 py-3 border-b border-slate-700">
+          <div className="text-slate-200 font-semibold text-sm">{t('impactTitle')}</div>
+          <div className="text-slate-400 text-[11px] leading-snug mt-0.5">{t('impactExplain')}</div>
+        </div>
+        {impact.used === 0 ? (
+          <div className="px-4 py-6 text-center text-slate-500 text-sm" data-impact-nodata>{t('impactNoData')}</div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-700 text-slate-400">
+                    {['colPlayer', 'colScore', 'impOnCourt', 'impPM', 'impPer10', 'impServing', 'impReceiving', 'impFront', 'impBack', 'impGood', 'impPressure']
+                      .map((k, i) => <th key={k} className={`px-2 py-2 font-semibold whitespace-nowrap ${i === 0 ? 'text-start' : 'text-center'}`}>{t(k)}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {impactRows.map(r => {
+                    const a = r.imp.all;
+                    const small = a.rallies < IMPACT_SMALL_SAMPLE;
+                    const ctx = c => {
+                      const b = r.imp[c];
+                      return b.rallies ? <span dir="ltr" className="whitespace-nowrap">{fmtScore(b.pm)} <span className="text-slate-500">({b.rallies})</span></span> : dash;
+                    };
+                    return (
+                      <tr key={r.player.id} className="border-b border-slate-700/50 last:border-0">
+                        <td className="px-2 py-1.5 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-slate-500 tabular-nums" dir="ltr">#{r.player.number}</span>
+                            <span className="text-white font-medium">{r.player.name}</span>
+                          </span>
+                        </td>
+                        <td className="px-2 py-1.5 text-center tabular-nums" dir="ltr">
+                          <span className={r.score > 0 ? 'text-yellow-400' : r.score < 0 ? 'text-red-400' : 'text-slate-500'}>{fmtScore(r.score)}</span>
+                        </td>
+                        <td className="px-2 py-1.5 text-center tabular-nums text-slate-300" dir="ltr">{a.rallies} <span className="text-slate-500">({a.won}–{a.lost})</span></td>
+                        <td className="px-2 py-1.5 text-center tabular-nums font-bold whitespace-nowrap" dir="ltr">
+                          <span className={a.pm > 0 ? 'text-green-400' : a.pm < 0 ? 'text-red-400' : 'text-slate-400'}>{fmtScore(a.pm)}</span>
+                          <span className="text-slate-500 font-normal"> ({a.rallies})</span>
+                        </td>
+                        <td className="px-2 py-1.5 text-center tabular-nums" dir="ltr">
+                          {fmtScore(a.per10)}
+                          {small && <span className="text-amber-400 ms-0.5" title={t('impactSmallSample', { n: IMPACT_SMALL_SAMPLE })}>※</span>}
+                        </td>
+                        {['serving', 'receiving', 'front', 'back', 'good', 'pressure'].map(c => (
+                          <td key={c} className="px-2 py-1.5 text-center text-slate-300 tabular-nums">{ctx(c)}</td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3 py-1.5 border-t border-slate-700/60 text-slate-500 text-[10px] space-y-0.5">
+              <div>{t('impactKey', { n: IMPACT_SMALL_SAMPLE })}</div>
+              {impact.skipped > 0 && <div className="text-amber-400" data-impact-skipped>{t('impactSkipped', { n: impact.skipped })}</div>}
+            </div>
+
+            {/* plus/minus per 10 rallies, by view */}
+            <div className="border-t border-slate-700 px-4 pt-3">
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {[['all', 'impViewAll'], ['good', 'impViewGood'], ['pressure', 'impViewPressure']].map(([v, k]) => (
+                  <button
+                    key={v}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                      impactView === v ? 'bg-slate-600 border-slate-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-400'
+                    }`}
+                    onClick={() => setImpactView(v)}
+                    aria-pressed={impactView === v}
+                  >
+                    {t(k)}
+                  </button>
+                ))}
+              </div>
+              {impactChart.length === 0 ? (
+                <div className="py-6 text-center text-slate-500 text-sm">{t('impactNoView')}</div>
+              ) : (
+                <div className="pb-3" dir="ltr">
+                  <ResponsiveContainer width="100%" height={impactChart.length * 34 + 30}>
+                    <BarChart layout="vertical" data={impactChart} margin={{ left: 4, right: 64, top: 4, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={false} />
+                      {/* the axis always includes 0 so every bar grows from zero */}
+                      <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }}
+                        domain={[min => Math.min(0, Math.floor(min)), max => Math.max(0, Math.ceil(max))]} />
+                      <YAxis type="category" dataKey="name" width={140} tick={{ fill: '#cbd5e1', fontSize: 11 }} />
+                      <ReferenceLine x={0} stroke="#64748b" />
+                      <Bar dataKey="per10" barSize={16} radius={4} isAnimationActive={false}>
+                        {impactChart.map((d, i) => <Cell key={i} fill={d.per10 >= 0 ? POS_COLOR : NEG_COLOR} />)}
+                        <LabelList dataKey="label" position="right" style={{ fill: '#e2e8f0', fontSize: 11 }} />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                  <div className="text-slate-500 text-[10px]">{t('impactChartNote')}</div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* 2. Player comparison: four aligned metric panels */}

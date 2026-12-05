@@ -20,7 +20,7 @@ import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS, STATS_VERSION } from '../utils/constants';
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
-import { setRallies, findRuns } from '../utils/momentum';
+import { setRallies, findRuns, findPhases, runSummary } from '../utils/momentum';
 import { describeManualScore } from '../utils/teamLabels';
 import EffValue from '../components/ui/EffValue';
 
@@ -701,6 +701,58 @@ function ErrorAnalysisSection({ playerAdvancedList, errorStateMap, t }) {
   );
 }
 
+// ── Momentum & pressure phases ────────────────────────────────────────────────
+function MomentumPhasesSection({ sets, setIndexOffset = 0, homeTeamName, opponentName, players, t }) {
+  const playerName = useMemo(() => Object.fromEntries(players.map(p => [p.id, `#${p.number} ${p.name}`])), [players]);
+  const perSet = useMemo(() => sets.map((set, idx) => {
+    const rallies = setRallies(set);
+    return { setNum: setIndexOffset + idx + 1, rallies, phases: findPhases(rallies), summary: runSummary(rallies) };
+  }).filter(s => s.rallies.length > 0), [sets, setIndexOffset]);
+  if (!perSet.length) return null;
+
+  const lineup = ids => (ids
+    ? ids.map((id, i) => <span key={id}>{i > 0 && ', '}<bdi>{playerName[id] ?? '?'}</bdi></span>)
+    : t('noLineupData'));
+  const signed = n => (n > 0 ? `+${n}` : String(n));
+
+  return (
+    <Card>
+      <SectionHeader title={t('momentumPhasesTitle')} icon={TrendingUp} />
+      <div className="px-4 pt-2 text-slate-500 text-[11px]">{t('momentumPhasesHint')}</div>
+      {perSet.map(({ setNum, phases, summary }) => {
+        const list = [...phases.good, ...phases.pressure].sort((a, b) => a.start - b.start);
+        return (
+          <div key={setNum} className="px-4 py-3 border-b border-slate-700/50 last:border-0">
+            <div className="text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">{t('setLabel')} {setNum}</div>
+            {/* per-set summary */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3" data-set-summary={setNum}>
+              <MiniStat label={t('biggestRunOf', { team: homeTeamName })} value={summary.biggestHome || '—'} color="text-green-400" />
+              <MiniStat label={t('biggestRunOf', { team: opponentName })} value={summary.biggestOpp || '—'} color="text-red-400" />
+              <MiniStat label={t('brokeTheirRuns')} value={summary.brokeTheirRuns} color="text-sky-400" />
+              <MiniStat label={t('extendedOurRuns')} value={summary.extendedOurRuns} color="text-emerald-400" />
+            </div>
+            {list.length === 0 ? (
+              <div className="text-slate-500 text-xs">{t('noPhases')}</div>
+            ) : (
+              <ul className="space-y-1.5">
+                {list.map((p, i) => (
+                  <li key={i} className="text-xs" data-phase={p.kind}>
+                    <div className={p.kind === 'good' ? 'text-green-300' : 'text-red-300'}>
+                      <span className="font-semibold">{p.kind === 'good' ? t('goodMomentum') : t('pressurePhase')}</span>
+                      {': '}{t('setLabel')} {setNum}, <bdi dir="ltr">{p.from.home}-{p.from.opp} → {p.to.home}-{p.to.opp} ({signed(p.net)})</bdi>
+                    </div>
+                    <div className="text-slate-500 text-[11px]">{t('onCourt')}: {lineup(p.lineup)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
 // ── Opponent errors (points we got from their mistakes) ───────────────────────
 function OpponentErrorsSection({ allEvents, opponentName, t }) {
   const counts = useMemo(() => calcOpponentErrors(allEvents), [allEvents]);
@@ -1327,6 +1379,16 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
       {/* 6. Score Timeline — per-set charts */}
       <ScoreTimelineChart
+        sets={filteredSets}
+        setIndexOffset={selectedSetIdx ?? 0}
+        homeTeamName={currentMatch.homeTeam.name}
+        opponentName={currentMatch.opponentTeam.name}
+        players={players}
+        t={t}
+      />
+
+      {/* 6b. Momentum & pressure phases */}
+      <MomentumPhasesSection
         sets={filteredSets}
         setIndexOffset={selectedSetIdx ?? 0}
         homeTeamName={currentMatch.homeTeam.name}
