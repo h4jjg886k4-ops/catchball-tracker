@@ -7,7 +7,7 @@ import {
   saveMatchFS, loadMatchesFS, deleteMatchFS,
   saveTeamFS, loadTeamsFS, deleteTeamFS,
   saveSettingsFS, loadSettingsFS,
-  saveDrawingFS,
+  saveDrawingFS, deleteDrawingFS,
 } from '../utils/firestore';
 import { isPlayerReferenced, isPlayerOnCourt } from '../utils/roster';
 
@@ -225,7 +225,7 @@ function reducer(state, action) {
         showCourtDraw,
         lastScoreTeam: isHomeScore ? 'home' : isOpponentScore ? 'opponent' : null,
         pendingCourtDraw: showCourtDraw
-          ? { setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: event.timestamp, eventType: event.type }
+          ? { setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: event.timestamp, eventType: event.type, eventId: event.id }
           : null,
         lastUndoneEvent: null,
       };
@@ -554,12 +554,17 @@ function reducer(state, action) {
       const newRotationHistory = causedRotation && rotationHistory.length > 0
         ? rotationHistory.slice(0, -1) : rotationHistory;
 
+      // The undone event's drawing (and its tags) goes with it — matched by eventId only,
+      // so older drawings without an eventId are never touched
+      const keepDrawing = d => !d.eventId || d.eventId !== removedEvent.id;
       const updatedSet = {
         ...currentSet,
         events,
         homeScore: newHomeScore,
         opponentScore: newOpponentScore,
         rotation: removedEvent.rotationSnapshot ?? currentSet.rotation,
+        attackDrawings:   (currentSet.attackDrawings   || []).filter(keepDrawing),
+        blockingDrawings: (currentSet.blockingDrawings || []).filter(keepDrawing),
       };
       const updatedSets = [...match.sets];
       updatedSets[setIndex] = updatedSet;
@@ -865,6 +870,17 @@ export function MatchProvider({ children }) {
   // ── Dispatch wrapper handles Firestore deletes + immediate END_MATCH save ──
   const syncDispatch = useCallback((action) => {
     if (user) {
+      // Undo also deletes the separately stored image of the undone event's drawing
+      if (action.type === 'UNDO_LAST_EVENT' && state.currentMatch) {
+        const m = state.currentMatch;
+        const set = m.sets[m.currentSetIndex];
+        const undone = [...(set?.events || [])].reverse().find(e => !e.isSubstitution);
+        if (undone) {
+          [...(set.attackDrawings || []), ...(set.blockingDrawings || [])]
+            .filter(d => d.eventId && d.eventId === undone.id)
+            .forEach(d => deleteDrawingFS(user.uid, m.id, m.currentSetIndex, d.id).catch(console.error));
+        }
+      }
       if (action.type === 'DELETE_MATCH') {
         const shareToken = state.matches.find(m => m.id === action.matchId)?.shareToken
           ?? (state.currentMatch?.id === action.matchId ? state.currentMatch.shareToken : null);

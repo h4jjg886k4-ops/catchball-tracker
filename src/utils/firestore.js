@@ -58,6 +58,11 @@ export async function saveDrawingFS(uid, matchId, setIndex, drawingId, imageData
   });
 }
 
+export async function deleteDrawingFS(uid, matchId, setIndex, drawingId) {
+  if (!uid || !matchId || drawingId == null) return;
+  await deleteDoc(doc(db, 'users', uid, 'drawings', `${matchId}_${setIndex}_${drawingId}`));
+}
+
 export async function loadDrawingsForMatchFS(uid, matchId) {
   if (!uid || !matchId) return {};
   const q = query(
