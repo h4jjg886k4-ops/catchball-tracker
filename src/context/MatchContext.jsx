@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef, useCallback, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, COURT_DRAW_EVENTS, VIEWS } from '../utils/constants';
+import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, COURT_DRAW_EVENTS, VIEWS, EVENT_TYPES as T } from '../utils/constants';
 import { useAuth } from './AuthContext';
 import {
   saveCurrentMatchFS, loadCurrentMatchFS, clearCurrentMatchFS,
@@ -225,7 +225,11 @@ function reducer(state, action) {
         showCourtDraw,
         lastScoreTeam: isHomeScore ? 'home' : isOpponentScore ? 'opponent' : null,
         pendingCourtDraw: showCourtDraw
-          ? { setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: event.timestamp, eventType: event.type, eventId: event.id }
+          ? {
+            setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: event.timestamp, eventType: event.type, eventId: event.id,
+            // ⛔ opens the +1 board with the error already tagged on the player
+            ...(event.type === T.DEFENSE_ERROR && event.playerId ? { preTag: { playerId: event.playerId, errorType: T.DEFENSE_ERROR } } : {}),
+          }
           : null,
         lastUndoneEvent: null,
       };
@@ -328,9 +332,17 @@ function reducer(state, action) {
         ...(action.playerPositive?.length ? { playerPositive: action.playerPositive } : {}),
       };
       const isBlockingMistake = pendingCourtDraw.eventType === 'block_mistake';
+      // ⛔ board: the rally's cause follows the error type the coach settled on for the
+      // pre-tagged player (defence / block position / location) — still one error, one point
+      const pre = pendingCourtDraw.preTag;
+      const chosen = pre ? (action.playerErrors || []).filter(e => e.playerId === pre.playerId).map(e => e.errorType) : [];
+      const cause = pre && pendingCourtDraw.eventId ? currentSet.events.find(e => e.id === pendingCourtDraw.eventId) : null;
+      const causeEvents = cause && chosen.length && !chosen.includes(cause.type)
+        ? currentSet.events.map(e => (e.id === cause.id ? { ...e, type: chosen[0] } : e))
+        : currentSet.events;
       const updatedSet = isBlockingMistake
-        ? { ...currentSet, blockingDrawings: [...(currentSet.blockingDrawings || []), drawing] }
-        : { ...currentSet, attackDrawings: [...currentSet.attackDrawings, drawing] };
+        ? { ...currentSet, events: causeEvents, blockingDrawings: [...(currentSet.blockingDrawings || []), drawing] }
+        : { ...currentSet, events: causeEvents, attackDrawings: [...currentSet.attackDrawings, drawing] };
       const updatedSets = [...match.sets];
       updatedSets[setIndex] = updatedSet;
       return { ...state, currentMatch: { ...match, sets: updatedSets }, showCourtDraw: false, pendingCourtDraw: null };

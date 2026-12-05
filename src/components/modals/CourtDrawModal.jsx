@@ -199,6 +199,9 @@ export default function CourtDrawModal() {
   const isBlockingMistake = pendingCourtDraw?.eventType === 'block_mistake';
   // Player annotations only on the manual "+1 opponent" popup
   const isManual = pendingCourtDraw?.eventType === 'manual';
+  // ⛔ Defence error opens the same board with the error pre-tagged on the player
+  const preTag = pendingCourtDraw?.preTag ?? null;
+  const isAnnotation = isManual || !!preTag;
   const sideLabels = sideLabelsFor(currentMatch, t);
   const courtLabels = { opponent: sideLabels.opponent.toLocaleUpperCase(), home: sideLabels.home.toLocaleUpperCase() };
   const flipped = isFlipped(currentMatch?.courtOrientation);
@@ -208,8 +211,8 @@ export default function CourtDrawModal() {
   const drawSet = currentMatch?.sets[pendingCourtDraw?.setIndex ?? currentMatch?.currentSetIndex];
   const [playerPos, setPlayerPos]       = useState(() => defaultPlayerPositions(drawSet?.rotation, flipped));
   const [movedAny, setMovedAny]         = useState(false);
-  const [playerErrors, setPlayerErrors] = useState([]); // [{ playerId, errorType }]
-  const [panelFor, setPanelFor]         = useState(null);  // player whose error panel is open
+  const [playerErrors, setPlayerErrors] = useState(() => (preTag ? [preTag] : [])); // [{ playerId, errorType }]
+  const [panelFor, setPanelFor]         = useState(() => preTag?.playerId ?? null);  // player whose error panel is open
   const [positives, setPositives]       = useState([]);    // [{ playerId, type, position, zone }] — raw canvas coords
   const [pickDefenceFor, setPickDefenceFor] = useState(null); // waiting for "where was the defence made?"
   const [ball, setBall]                 = useState(null);  // { x, y } once the 🏐 has been placed
@@ -416,7 +419,7 @@ export default function CourtDrawModal() {
 
   function handleSave() {
     const canvas = canvasRef.current;
-    if (isManual) {
+    if (isAnnotation) {
       drawPlayerMarkers(canvas.getContext('2d'), canvas.width, canvas.height,
         Object.entries(playerPos).map(([id, pt]) => ({
           ...pt,
@@ -434,7 +437,7 @@ export default function CourtDrawModal() {
     // to the drawings sub-collection before the reducer stores the drawing in state.
     const id = uuidv4();
     // Positions are saved only if the coach moved someone (all on-court players, raw canvas coords)
-    const annotations = isManual ? {
+    const annotations = isAnnotation ? {
       playerPositions: movedAny ? Object.entries(playerPos).map(([playerId, pt]) => ({ playerId, x: pt.x, y: pt.y })) : [],
       playerErrors,
       playerPositive: positives,
@@ -475,7 +478,7 @@ export default function CourtDrawModal() {
       {/* Instruction + flip toggle */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 flex-shrink-0">
         <span className="text-slate-400 text-xs min-w-0">
-          {isManual ? (
+          {isAnnotation ? (
             <>
               <span className="flex items-center gap-1 text-amber-300 font-semibold text-[13px]">
                 <Tag size={13} className="flex-shrink-0" /> {t('tapPlayerToTag')}
@@ -513,7 +516,7 @@ export default function CourtDrawModal() {
         />
 
         {/* Draggable / tappable player circles (manual +1 only) */}
-        {isManual && Object.entries(playerPos).map(([playerId, pt]) => {
+        {isAnnotation && Object.entries(playerPos).map(([playerId, pt]) => {
           const player = players.find(p => p.id === playerId);
           if (!player) return null;
           const tags = playerErrors.filter(e => e.playerId === playerId);
@@ -562,7 +565,7 @@ export default function CourtDrawModal() {
         })}
 
         {/* Where each excellent defence was made */}
-        {isManual && positives.filter(p => p.position).map(p => (
+        {isAnnotation && positives.filter(p => p.position).map(p => (
           <span
             key={`def-${p.playerId}`}
             className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full bg-green-500 border-2 border-white pointer-events-none"
@@ -571,7 +574,7 @@ export default function CourtDrawModal() {
         ))}
 
         {/* Ball marker: drag it to where the ball landed / went out */}
-        {isManual && (
+        {isAnnotation && (
           <button
             type="button"
             className={`absolute w-10 h-10 -ml-5 -mt-5 rounded-full flex items-center justify-center text-2xl select-none ${
@@ -593,7 +596,7 @@ export default function CourtDrawModal() {
       </div>
 
       {/* Error panel for the tapped player */}
-      {isManual && panelFor && (() => {
+      {isAnnotation && panelFor && (() => {
         const player = players.find(p => p.id === panelFor);
         const greatDef = positives.find(p => p.playerId === panelFor && p.type === EXCELLENT_DEFENCE);
         const picking = pickDefenceFor === panelFor;
@@ -735,7 +738,7 @@ export default function CourtDrawModal() {
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-green-700 hover:bg-green-600 text-white font-bold text-sm transition-colors active:scale-95"
           onClick={handleSave}
         >
-          <Check size={16} /> {isManual ? t('doneBtn') : t('save')}
+          <Check size={16} /> {isAnnotation ? t('doneBtn') : t('save')}
         </button>
       </div>
     </div>

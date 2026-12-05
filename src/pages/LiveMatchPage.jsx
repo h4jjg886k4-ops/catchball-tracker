@@ -414,24 +414,10 @@ export default function LiveMatchPage() {
       );
     }
 
-    // Defence error sub-menu
-    function DefenceErrScreen() {
-      return (
-        <div className="p-3 flex flex-col gap-2">
-          <SubHeader color="text-teal-400" label={t('defenceErrSubmenu')} />
-          <div className="grid grid-cols-2 gap-2">
-            <BigBtn emoji="🚧" label={t('blockError')}           score="-1" color="red" onClick={() => recordEvent(T.BLOCK_ERROR)} />
-            <BigBtn emoji="📍" label={t('defenceLocationError')} score="-1" color="red" onClick={() => recordEvent(T.DEFENCE_LOCATION_ERROR)} />
-          </div>
-        </div>
-      );
-    }
-
     // ── Inline action area renderer ────────────────────────────────────────
     function InlineActionArea() {
       if (currentFlow === 'attackErr')        return <AttackErrScreen />;
       if (currentFlow === 'attackErrBlocked') return <BlockedBallScreen />;
-      if (currentFlow === 'defenseErr')       return <DefenceErrScreen />;
 
       // Game mode
       if (appMode === 'game') {
@@ -489,7 +475,7 @@ export default function LiveMatchPage() {
             <div className="grid grid-cols-3 gap-1.5">
               <SmallBtn emoji="🖐️" label={t('blockTouch')}   color="teal"  onClick={() => recordEvent(T.BLOCK_TOUCH)} />
               <SmallBtn emoji="🚫" label={t('blockMistake')} color="slate" onClick={() => recordEvent(T.BLOCK_MISTAKE)} />
-              <SmallBtn emoji="⛔" label={t('defenseError')} score="-1" color="red" onClick={() => pushFlow('defenseErr')} />
+              <SmallBtn emoji="⛔" label={t('defenseError')} score="-1" color="red" onClick={() => recordEvent(T.DEFENSE_ERROR)} />
             </div>
           </div>
           <div>

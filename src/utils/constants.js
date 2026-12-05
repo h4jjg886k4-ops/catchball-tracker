@@ -91,6 +91,7 @@ export const PLAYER_POINT_EVENTS = new Set([
 
 // Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended)
 export const COURT_DRAW_EVENTS = new Set([
+  T.DEFENSE_ERROR,
   T.ATTACK_BLOCKED,
   T.ATTACK_NET_TOUCH,
   T.ATTACK_STEPS,

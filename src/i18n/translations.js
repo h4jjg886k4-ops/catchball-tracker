@@ -196,7 +196,6 @@ export const translations = {
   freeBall:               { en: 'Free Ball',               he: 'כדור חופשי' },
   blockError:             { en: 'Block Error',             he: 'טעות חסימה' },
   defenceLocationError:   { en: 'Defence Location Error',  he: 'טעות מיקום הגנה' },
-  defenceErrSubmenu:      { en: 'Type of defence error?',  he: 'סוג טעות הגנה?' },
 
   // ── Rotation view ─────────────────────────────────────────────────────────
   rotationLabel:   { en: 'Rotation',       he: 'רוטציה' },
