@@ -12,6 +12,7 @@ import {
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import EffValue from '../components/ui/EffValue';
 import { calcOnCourtImpact } from '../utils/momentum';
+import { listExcellentDefences, describePositiveTag } from '../utils/courtAnnotations';
 
 const POS_COLOR = '#0ca30c';
 const NEG_COLOR = '#d03b3b';
@@ -66,7 +67,7 @@ function buildRows(players, events, sets) {
       blocksPerSet: nSets > 0 ? (stats.blockTouches + stats.blocks) / nSets : null,
       errorRate:   stats.totalActions > 0 ? stats.totalMistakes / stats.totalActions : null,
       serveKey: stats.aces + stats.serveErrors > 0 ? stats.aces - stats.serveErrors : null,
-      blockKey: stats.blockTouches + stats.blocks > 0 ? stats.blockTouches + stats.blocks * 2 : null,
+      blockKey: stats.blockTouches + stats.blocks + stats.excellentDefences > 0 ? stats.blockTouches + stats.blocks * 2 + stats.excellentDefences : null,
       errors: stats.totalMistakes,
     };
   });
@@ -275,6 +276,7 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
                 const isBest = bestPlayer?.player.id === r.player.id;
                 const errorsOpen = openErrorsFor === r.player.id;
                 const errorList = errorsOpen ? listPlayerErrors(r.player.id, sets, setNumbers) : [];
+                const goodList  = errorsOpen ? listExcellentDefences(r.player.id, sets, setNumbers) : [];
                 return (
                   <Fragment key={r.player.id}>
                   <tr className={`border-b border-slate-700/50 last:border-0 ${isBest ? 'bg-yellow-900/10' : ''}`}>
@@ -295,7 +297,12 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
                     <td className="px-2 py-1.5 text-center text-slate-300"><EffValue eff={s.attackEff2nd} attempts={s.attempts2nd} /></td>
                     <td className="px-2 py-1.5 text-center text-slate-300"><EffValue eff={s.attackEff3rd} attempts={s.attempts3rd} /></td>
                     <td className="px-2 py-1.5 text-center text-slate-300 tabular-nums whitespace-nowrap" dir="ltr">
-                      {s.blockTouches + s.blocks > 0 ? t('blockCellFmt', { t: s.blockTouches, k: s.blocks }) : dash}
+                      {s.blockTouches + s.blocks + s.excellentDefences > 0
+                        ? [
+                          s.blockTouches + s.blocks > 0 ? t('blockCellFmt', { t: s.blockTouches, k: s.blocks }) : null,
+                          s.excellentDefences > 0 ? t('excellentDefCellFmt', { n: s.excellentDefences }) : null,
+                        ].filter(Boolean).join(' ')
+                        : dash}
                     </td>
                     <td className="px-2 py-1.5 text-center tabular-nums">
                       <button
@@ -329,6 +336,19 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
                                   {ballLabel(e.ballNumber) && <span className="text-slate-500"> ({ballLabel(e.ballNumber)})</span>}
                                   {e.fromBoard && <span className="text-slate-500"> · {t('fromBoardTag')}</span>}
                                 </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {goodList.length > 0 && (
+                          <ul className="space-y-1 mt-2 pt-2 border-t border-slate-700/50" data-good-list>
+                            {goodList.map(g => (
+                              <li key={g.id} className="text-xs text-slate-300 flex items-center gap-1.5">
+                                <span className="text-slate-500">{t('setLabel')} {g.setNumber}</span>
+                                <span className="text-slate-600">·</span>
+                                <bdi dir="ltr" className="tabular-nums text-slate-400">{g.home ?? '?'}-{g.opp ?? '?'}</bdi>
+                                <span className="text-slate-600">—</span>
+                                <span className="text-green-300">✓ {describePositiveTag(g, t)}</span>
                               </li>
                             ))}
                           </ul>

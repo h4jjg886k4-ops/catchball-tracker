@@ -25,6 +25,7 @@ export const EVENT_TYPES = {
   // Defense
   DEFENSE_SUCCESS:  'defense_success',  // successful dig / defense
   DEFENSE_ERROR:    'defense_error',    // ball drops / failed defense
+  DEFENCE_EXCELLENT:'defence_excellent',// excellent defence — non-scoring, optional zone
   BLOCK_TOUCH:      'block_touch',      // touched the block, rally continues
   BLOCK_MISTAKE:    'block_mistake',    // blocking mistake, coach decides on point
   // Setting
@@ -125,6 +126,7 @@ export const NEUTRAL_EVENTS = new Set([
   T.SET_SUCCESS,
   T.FREE_BALL,
   T.BLOCK_TOUCH,
+  T.DEFENCE_EXCELLENT,
   T.BLOCK_MISTAKE,
   T.SUBSTITUTION,
 ]);
@@ -150,6 +152,7 @@ export const EVENT_CONFIG = [
   { type: T.ATTACK_STEPS,     label: 'Steps',             emoji: '👣', score: '-1', color: 'red',   category: 'attack' },
   // ── DEFENSE ────────────────────────────────────────────────────────
   { type: T.BLOCK_TOUCH,      label: 'Block Touch',      emoji: '🖐️', score: null, color: 'blue',  category: 'defense' },
+  { type: T.DEFENCE_EXCELLENT,label: 'Excellent defence',emoji: '✨', score: null, color: 'green', category: 'defense' },
   { type: T.BLOCK_MISTAKE,    label: 'Blocking Mistake', emoji: '🚫', score: null, color: 'slate', category: 'defense' },
   { type: T.DEFENSE_ERROR,    label: 'Defense Error',    emoji: '⛔', score: '-1', color: 'red',   category: 'defense' },
   // ── SETTING ────────────────────────────────────────────────────────

@@ -54,12 +54,32 @@ export const DEFENCE_ZONES = [
   { id: 'P6', label: 'P6', center: { x: 0.50, y: 0.86 } },
 ];
 
-// P-zone for a tapped point (my team at the bottom); null if it's on the opponent half
-export function zoneForPoint(pt) {
-  if (!pt || pt.y < 0.5) return null;
-  const col = pt.x < 1 / 3 ? 0 : pt.x < 2 / 3 ? 1 : 2;
-  const front = pt.y < 0.74;
-  return front ? ['P4', 'P3', 'P2'][col] : ['P5', 'P6', 'P1'][col];
+
+// "✓ #5 Dana · Excellent defence (Left)" for a defence_excellent event or an old tag
+export function describeExcellentDefence(item, player, t) {
+  return `✓ ${player ? `#${player.number} ${player.name}` : '—'} · ${describePositiveTag(item, t)}`;
+}
+
+// Excellent defences of one player, oldest first: events + old board tags.
+// `setNumbers[i]` is the 1-based number of `sets[i]`.
+export function listExcellentDefences(playerId, sets, setNumbers) {
+  const out = [];
+  (sets || []).forEach((set, i) => {
+    const setNumber = setNumbers?.[i] ?? i + 1;
+    for (const ev of set.events || []) {
+      if (ev.type === T.DEFENCE_EXCELLENT && ev.playerId === playerId) {
+        out.push({ id: ev.id, setNumber, timestamp: ev.timestamp ?? 0, zone: ev.zone ?? null, home: ev.homeScore, opp: ev.opponentScore });
+      }
+    }
+    for (const d of [...(set.attackDrawings || []), ...(set.blockingDrawings || [])]) {
+      (d.playerPositive || []).forEach((p, k) => {
+        if (p.playerId !== playerId || p.type !== EXCELLENT_DEFENCE) return;
+        const ev = d.eventId ? (set.events || []).find(e => e.id === d.eventId) : null;
+        out.push({ id: `${d.id}-${k}`, setNumber, timestamp: ev?.timestamp ?? d.timestamp ?? 0, zone: p.zone ?? null, home: ev?.homeScore ?? null, opp: ev?.opponentScore ?? null });
+      });
+    }
+  });
+  return out.sort((a, b) => a.setNumber - b.setNumber || a.timestamp - b.timestamp);
 }
 
 // "Excellent defence (Left)" for a positive tag
@@ -73,7 +93,9 @@ export function zoneLabel(zoneId, t) {
   return z ? (z.labelKey ? t(z.labelKey) : z.label) : null;
 }
 
-// Excellent defences per player in the given sets (tags on +1 board drawings)
+// Excellent defences per player from OLD +1 board tags (playerPositive on drawings).
+// New ones are defence_excellent events, counted from the events themselves —
+// the board no longer creates tags, so nothing is counted twice.
 export function countExcellentDefences(playerId, sets) {
   let n = 0;
   for (const set of sets || []) {

@@ -1,5 +1,5 @@
 import { EVENT_TYPES as T, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS, rallyWinner } from './constants';
-import { boardErrorTags } from './courtAnnotations';
+import { boardErrorTags, countExcellentDefences } from './courtAnnotations';
 import { attackEfficiency as calcAttackEff } from './analysisStats';
 
 const ATTACK_WIN_TYPES  = new Set([T.ATTACK_WIN_2ND, T.ATTACK_WIN_3RD]);
@@ -79,6 +79,7 @@ export function calcPlayerStats(playerId, events, sets = null) {
     playerId,
     totalEvents: ev.length,
     boardErrors,
+    excellentDefences: ev.filter(e => e.type === T.DEFENCE_EXCELLENT).length + (sets ? countExcellentDefences(playerId, sets) : 0),
     // Summary
     points,
     errors,

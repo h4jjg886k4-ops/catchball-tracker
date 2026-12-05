@@ -221,7 +221,8 @@ function reducer(state, action) {
       return {
         ...state,
         currentMatch: updatedMatch,
-        selectedPlayerId: null,
+        // Excellent defence keeps the player selected so several can be logged in a row
+        selectedPlayerId: action.keepSelection ? state.selectedPlayerId : null,
         showCourtDraw,
         lastScoreTeam: isHomeScore ? 'home' : isOpponentScore ? 'opponent' : null,
         pendingCourtDraw: showCourtDraw
@@ -233,6 +234,16 @@ function reducer(state, action) {
           : null,
         lastUndoneEvent: null,
       };
+    }
+
+    // Zone picked after logging an excellent defence — annotation on that one event
+    case 'SET_EVENT_ZONE': {
+      const match = state.currentMatch;
+      if (!match) return state;
+      const sets = match.sets.map(set => (set.events.some(e => e.id === action.eventId)
+        ? { ...set, events: set.events.map(e => (e.id === action.eventId ? { ...e, zone: action.zone } : e)) }
+        : set));
+      return { ...state, currentMatch: { ...match, sets } };
     }
 
     // ── Rotation ───────────────────────────────────────────────────────────

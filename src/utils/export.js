@@ -27,7 +27,7 @@ export async function exportToExcel(match) {
   const allEvents = match.sets.flatMap(s => s.events || []);
   const players = match.homeTeam.players;
   const statsRows = [
-    ['Player', '#', 'Position', 'Points', 'Kills(2nd)', 'Kills(3rd)', 'Att Eff', 'Aces', 'Serve%', 'Def%', 'Blocks', 'Digs', 'Set%', 'Out', 'Blocked', 'Errors'],
+    ['Player', '#', 'Position', 'Points', 'Kills(2nd)', 'Kills(3rd)', 'Att Eff', 'Aces', 'Serve%', 'Def%', 'Blocks', 'Digs', 'Exc. Def', 'Set%', 'Out', 'Blocked', 'Errors'],
     ...players.map(p => {
       const s = calcPlayerStats(p.id, allEvents, match.sets);
       return [
@@ -37,7 +37,7 @@ export async function exportToExcel(match) {
         s.aces,
         s.servePct !== null ? `${s.servePct}%` : '-',
         s.defensePct !== null ? `${s.defensePct}%` : '-',
-        s.blocks, s.defenseSuccess,
+        s.blocks, s.defenseSuccess, s.excellentDefences,
         s.setPct !== null ? `${s.setPct}%` : '-',
         s.attackOut, s.attackBlocked, s.errors,
       ];
@@ -129,6 +129,7 @@ export async function exportToPDF(match) {
       s.attackEfficiency !== null ? s.attackEfficiency.toFixed(3) : '-',
       s.aces,
       s.blocks,
+      s.excellentDefences,
       s.defensePct !== null ? `${s.defensePct}%` : '-',
       s.errors,
     ];
@@ -136,7 +137,7 @@ export async function exportToPDF(match) {
 
   doc.autoTable({
     startY: y,
-    head: [['Player', 'Pos', 'Pts', 'K2/K3', 'Att Eff', 'Aces', 'Blk', 'Def%', 'Err']],
+    head: [['Player', 'Pos', 'Pts', 'K2/K3', 'Att Eff', 'Aces', 'Blk', 'Exc. Def', 'Def%', 'Err']],
     body: statsRows,
     theme: 'striped',
     headStyles: { fillColor: [30, 58, 95] },

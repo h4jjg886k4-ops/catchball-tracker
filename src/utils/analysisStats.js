@@ -86,7 +86,8 @@ export function calcAdvancedPlayerStats(playerId, events, sets = null) {
     aces, blocks, blockTouches, serveErrors,
     defenseError, setError, blockMistake, blockError, defenceLocationError, attackNetTouch,
     defenseSuccess, serveIn, totalActions,
-    excellentDefences: sets ? countExcellentDefences(playerId, sets) : 0,
+    // new defence_excellent events + old +1 board tags (each counted once)
+    excellentDefences: ev.filter(e => e.type === T.DEFENCE_EXCELLENT).length + (sets ? countExcellentDefences(playerId, sets) : 0),
     boardErrors,
   };
 }

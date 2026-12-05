@@ -18,7 +18,7 @@ import {
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS, STATS_VERSION } from '../utils/constants';
-import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags } from '../utils/courtAnnotations';
+import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags, describeExcellentDefence } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { setRallies, findRuns, findPhases, runSummary } from '../utils/momentum';
 import { describeManualScore } from '../utils/teamLabels';
@@ -1207,6 +1207,8 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
                 <div className="flex-1 min-w-0">
                   {isManual ? (
                     <span className={isHomeScore ? 'text-green-300' : 'text-red-300'}>{describeManualScore(ev, currentMatch, t)}</span>
+                  ) : ev.type === 'defence_excellent' ? (
+                    <span className="text-green-300">{describeExcellentDefence(ev, p, t)}</span>
                   ) : (
                     <>
                       <span className="text-slate-300">{p ? p.name : '—'}</span>

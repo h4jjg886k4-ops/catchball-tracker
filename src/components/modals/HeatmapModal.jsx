@@ -4,6 +4,7 @@ import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeDrawing } from '../../utils/courtOrientation';
 import { sideLabelsFor } from '../../utils/teamLabels';
+import { DEFENCE_ZONES } from '../../utils/courtAnnotations';
 
 const COURT_COLOR = '#0f2640';
 const LINE_COLOR  = '#93c5fd';
@@ -220,20 +221,23 @@ function drawBallLandings(ctx, drawings, w, h) {
   });
 }
 
-// Green dots where excellent defences were made (normalized to opponent-on-top)
-function drawExcellentDefences(ctx, drawings, w, h) {
-  drawings.forEach(raw => {
-    (normalizeDrawing(raw).playerPositive || []).forEach(p => {
-      if (!p.position) return;
-      ctx.save();
-      ctx.fillStyle = '#0ca30c';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(p.position.x * w, p.position.y * h, 7, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
-    });
-  });
+// Green dots where excellent defences were made (opponent on top): old +1 board
+// tags at their saved spot, and new defence_excellent events at their zone's centre
+function drawExcellentDefences(ctx, drawings, events, w, h) {
+  const spots = [
+    ...drawings.flatMap(raw => (normalizeDrawing(raw).playerPositive || []).map(p => p.position)),
+    ...events.filter(e => e.type === 'defence_excellent' && e.zone)
+      .map(e => DEFENCE_ZONES.find(z => z.id === e.zone)?.center),
+  ].filter(Boolean);
+  for (const pt of spots) {
+    ctx.save();
+    ctx.fillStyle = '#0ca30c';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pt.x * w, pt.y * h, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawLegend(ctx, w, h) {
@@ -285,6 +289,11 @@ export default function HeatmapModal() {
 
   const activeDrawings = activeTab === 'attacks' ? attackDrawings : blockingDrawings;
   const taggedErrorCount = activeDrawings.reduce((n, d) => n + (d.playerErrors?.length || 0), 0);
+  // excellent defences logged on the live screen with a zone (attack tab only)
+  const zoneEvents = activeTab === 'attacks'
+    ? (currentSet?.events || []).filter(e => e.type === 'defence_excellent' && e.zone)
+    : [];
+  const hasContent = activeDrawings.length > 0 || zoneEvents.length > 0;
 
   const sides = sideLabelsFor(currentMatch, t);
   const attackLabels   = { top: t('courtSideAttacks', { team: sides.opponent }), bottom: t('courtSideDefense', { team: sides.home }) };
@@ -304,10 +313,11 @@ export default function HeatmapModal() {
     if (activeDrawings.length > 0) {
       generateArrows(ctx, activeDrawings, canvas.width, canvas.height);
       drawBallLandings(ctx, activeDrawings, canvas.width, canvas.height);
-      drawExcellentDefences(ctx, activeDrawings, canvas.width, canvas.height);
       drawLegend(ctx, canvas.width, canvas.height);
     }
-  }, [showHeatmap, activeTab, attackDrawings.length, blockingDrawings.length]);
+    drawExcellentDefences(ctx, activeDrawings, zoneEvents, canvas.width, canvas.height);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showHeatmap, activeTab, attackDrawings.length, blockingDrawings.length, zoneEvents.length]);
 
   function handleDownload() {
     const canvas = canvasRef.current;
@@ -382,7 +392,7 @@ export default function HeatmapModal() {
         </button>
       </div>
 
-      {activeDrawings.length === 0 ? (
+      {!hasContent ? (
         <div className="flex-1 flex items-center justify-center text-slate-500 px-6 text-center">
           {t(noDataKey)}
         </div>

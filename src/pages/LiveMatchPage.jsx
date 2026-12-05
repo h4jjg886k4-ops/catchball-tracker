@@ -6,7 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { VIEWS, EVENT_TYPES as T, EVENT_CONFIG, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from '../utils/constants';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { calcPlayerStats } from '../utils/stats';
-import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag } from '../utils/courtAnnotations';
+import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, describeExcellentDefence, DEFENCE_ZONES } from '../utils/courtAnnotations';
 import { describeManualScore } from '../utils/teamLabels';
 import ScoreHeader from '../components/ui/ScoreHeader';
 import SubstitutionModal from '../components/modals/SubstitutionModal';
@@ -77,6 +77,7 @@ export default function LiveMatchPage() {
   const [showEndSetConfirm, setShowEndSetConfirm] = useState(false);
   const [showEventLog, setShowEventLog] = useState(false);
   const [showRosterEdit, setShowRosterEdit] = useState(false);
+  const [zonePromptFor, setZonePromptFor]   = useState(null);   // event id of the excellent defence awaiting "Where?"
   const [undoFlash, setUndoFlash] = useState(false);
   // Flash on the last-event bar — increments per logged event, resets after 1s
   const [eventFlashCount, setEventFlashCount] = useState(0);
@@ -132,6 +133,9 @@ export default function LiveMatchPage() {
   const lastEventPlayerName = lastEvent?.playerId
     ? (players.find(p => p.id === lastEvent.playerId)?.name?.split(' ')[0] ?? null)
     : null;
+  const lastEventText = lastEvent?.type === T.DEFENCE_EXCELLENT
+    ? describeExcellentDefence(lastEvent, players.find(p => p.id === lastEvent.playerId), t)
+    : [lastEventPlayerName, lastEventLabel].filter(Boolean).join(' — ');
 
   function recordEvent(type, extra = {}) {
     if (!selectedPlayerId) return;
@@ -141,6 +145,26 @@ export default function LiveMatchPage() {
     });
     clearFlow();
     setEventFlashCount(c => c + 1); // triggers flash on last-event bar
+  }
+
+  // Excellent defence: non-scoring event for the selected player, who stays selected;
+  // then an optional "Where?" prompt saves a zone on that event
+  function logExcellentDefence() {
+    if (!selectedPlayerId) return;
+    const id = uuidv4();
+    dispatch({
+      type: 'RECORD_EVENT',
+      event: { id, type: T.DEFENCE_EXCELLENT, playerId: selectedPlayerId, timestamp: Date.now() },
+      keepSelection: true,
+    });
+    clearFlow();
+    setEventFlashCount(c => c + 1);
+    setZonePromptFor(id);
+  }
+
+  function pickDefenceZone(zone) {
+    if (zone) dispatch({ type: 'SET_EVENT_ZONE', eventId: zonePromptFor, zone });
+    setZonePromptFor(null);
   }
 
   // Out / Steps / Net Touch carry the ball number of the section that opened the menu
@@ -231,9 +255,10 @@ export default function LiveMatchPage() {
                 } else {
                   const evPlayer = players.find(p => p.id === ev.playerId);
                   label = isManual ? describeManualScore(ev, currentMatch, t)
+                    : ev.type === T.DEFENCE_EXCELLENT ? describeExcellentDefence(ev, evPlayer, t)
                     : conf && EVENT_TYPE_I18N_KEY[conf.type]
                     ? t(EVENT_TYPE_I18N_KEY[conf.type]) : conf?.label ?? ev.type;
-                  subLine = evPlayer ? `#${evPlayer.number} ${evPlayer.name}` : null;
+                  subLine = evPlayer && ev.type !== T.DEFENCE_EXCELLENT ? `#${evPlayer.number} ${evPlayer.name}` : null;
                 }
 
                 // Undo button only for non-substitution events
@@ -434,11 +459,12 @@ export default function LiveMatchPage() {
           );
         }
         return (
-          <div className="p-2 grid grid-cols-2 gap-2" style={{ gridTemplateRows: '72px 72px' }}>
+          <div className="p-2 grid grid-cols-2 gap-2" style={{ gridTemplateRows: '72px 72px 72px' }}>
             <BigBtn emoji="⚡" label={t('gmSuccessAttack')} score="+1" color="green" onClick={() => recordEvent(T.ATTACK_WIN_3RD)} />
             <BigBtn emoji="↩️" label={t('gmFailedAttempt')} color="blue"             onClick={() => recordEvent(T.ATTACK_CONT_3RD)} />
             <BigBtn emoji="🎯" label={t('ace')}             score="+1" color="green" onClick={() => recordEvent(T.ACE)} />
             <BigBtn emoji="⚠️" label={t('gmMistake')}       color="amber"            onClick={() => pushFlow('gameMistake')} />
+            <BigBtn emoji="✨" label={t('excellentDefence')} color="green"           onClick={logExcellentDefence} />
           </div>
         );
       }
@@ -472,8 +498,9 @@ export default function LiveMatchPage() {
           </div>
           <div>
             <div className="text-[10px] font-bold text-teal-400 uppercase tracking-wider border-b border-teal-900/50 pb-0.5 mb-1.5">{t('catDefense')}</div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               <SmallBtn emoji="🖐️" label={t('blockTouch')}   color="teal"  onClick={() => recordEvent(T.BLOCK_TOUCH)} />
+              <SmallBtn emoji="✨" label={t('excellentDefence')} color="green" onClick={logExcellentDefence} />
               <SmallBtn emoji="🚫" label={t('blockMistake')} color="slate" onClick={() => recordEvent(T.BLOCK_MISTAKE)} />
               <SmallBtn emoji="⛔" label={t('defenseError')} score="-1" color="red" onClick={() => recordEvent(T.DEFENSE_ERROR)} />
             </div>
@@ -694,9 +721,7 @@ export default function LiveMatchPage() {
         <div className="flex-1 min-w-0 flex items-center gap-1 overflow-hidden" dir="rtl">
           <span className="text-slate-600 text-[9px] flex-shrink-0">↳</span>
           <span className={`text-[10px] truncate transition-colors duration-300 ${eventFlash ? 'text-green-400 font-semibold' : 'text-slate-400'}`}>
-            {lastEvent
-              ? [lastEventPlayerName, lastEventLabel].filter(Boolean).join(' — ')
-              : t('noEventsYet')}
+            {lastEvent ? <bdi>{lastEventText}</bdi> : t('noEventsYet')}
           </span>
         </div>
         {/* Timestamp */}
@@ -729,6 +754,36 @@ export default function LiveMatchPage() {
       {/* Full-screen modals */}
       {showSubstitution && <SubstitutionModal onClose={() => dispatch({ type: 'HIDE_SUBSTITUTION' })} />}
       {showRosterEdit && <RosterEditModal onClose={() => setShowRosterEdit(false)} />}
+
+      {/* "Where?" after an excellent defence — one tap saves the zone, Skip saves none */}
+      {zonePromptFor && (
+        <div className="safe-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={() => pickDefenceZone(null)}>
+          <div
+            className="bg-slate-800 rounded-t-2xl w-full max-w-lg p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-green-700 animate-slide-up"
+            onClick={e => e.stopPropagation()}
+            data-zone-prompt
+          >
+            <div className="text-green-300 font-bold mb-3">✨ {t('excellentDefence')} · {t('whereShort')}</div>
+            <div className="grid grid-cols-6 gap-2 mb-2" dir="ltr">
+              {DEFENCE_ZONES.filter(z => !z.labelKey).map(z => (
+                <button key={z.id} className="min-h-[52px] rounded-xl bg-slate-700 border border-slate-600 text-white font-bold active:bg-green-800" onClick={() => pickDefenceZone(z.id)}>
+                  {z.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-5 gap-2 mb-3">
+              {DEFENCE_ZONES.filter(z => z.labelKey).map(z => (
+                <button key={z.id} className="min-h-[52px] rounded-xl bg-slate-700 border border-slate-600 text-white text-sm font-semibold active:bg-green-800" onClick={() => pickDefenceZone(z.id)}>
+                  {t(z.labelKey)}
+                </button>
+              ))}
+            </div>
+            <button className="w-full min-h-[48px] rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold" onClick={() => pickDefenceZone(null)}>
+              {t('skip')}
+            </button>
+          </div>
+        </div>
+      )}
       {showCourtDraw && <CourtDrawModal />}
       {showHeatmap && <HeatmapModal />}
       {needsServeSetup && <ServeSetupModal />}
