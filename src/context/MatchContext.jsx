@@ -75,6 +75,7 @@ const initialState = {
   currentMatch: null,
   savedTeams: [],
   appMode: 'game',
+  myTeamId: null,           // saved team the coach starred as "my team" (per user)
   selectedPlayerId: null,
   showCourtDraw: false,
   showHeatmap: false,
@@ -97,6 +98,7 @@ function reducer(state, action) {
         matches:         action.matches      ?? [],
         savedTeams:      action.savedTeams   ?? [],
         appMode:         action.settings?.appMode ?? 'game',
+        myTeamId:        action.settings?.myTeamId ?? null,
         needsServeSetup: action.needsServeSetup ?? false,
       };
 
@@ -124,14 +126,25 @@ function reducer(state, action) {
     }
 
     case 'DELETE_TEAM_FROM_STATE':
-      return { ...state, savedTeams: state.savedTeams.filter(t => t.id !== action.teamId) };
+      return {
+        ...state,
+        savedTeams: state.savedTeams.filter(t => t.id !== action.teamId),
+        myTeamId: state.myTeamId === action.teamId ? null : state.myTeamId,
+      };
 
     // ── Match setup ────────────────────────────────────────────────────────
     case 'START_NEW_MATCH_SETUP':
       return { ...state, view: VIEWS.SETUP, currentMatch: null, selectedPlayerId: null };
 
+    case 'SET_MY_TEAM':
+      return { ...state, myTeamId: action.teamId ?? null };
+
     case 'SETUP_COMPLETE': {
-      const match = createEmptyMatch(action.homeTeam, action.opponentTeam);
+      const match = {
+        ...createEmptyMatch(action.homeTeam, action.opponentTeam),
+        // { home, opponent } label keys — see utils/teamLabels.js
+        ...(action.sideLabels ? { sideLabels: action.sideLabels } : {}),
+      };
       return { ...state, currentMatch: match, view: VIEWS.LIVE, needsServeSetup: true };
     }
 
@@ -311,6 +324,7 @@ function reducer(state, action) {
         // Manual +1 annotations (optional) — never affect score or stats
         ...(action.playerPositions?.length ? { playerPositions: action.playerPositions } : {}),
         ...(action.playerErrors?.length ? { playerErrors: action.playerErrors } : {}),
+        ...(action.ballLanding ? { ballLanding: action.ballLanding } : {}),
       };
       const isBlockingMistake = pendingCourtDraw.eventType === 'block_mistake';
       const updatedSet = isBlockingMistake
@@ -388,6 +402,8 @@ function reducer(state, action) {
         manualEventId = uuidv4();
         newEvents = [...currentSet.events, {
           id: manualEventId,
+          // Why my team got the point (manual +1 menu) — annotation only
+          ...(team === 'home' && action.opponentErrorType ? { opponentErrorType: action.opponentErrorType } : {}),
           type: 'manual_score',
           scoringTeam: team,
           playerId: null,
@@ -850,6 +866,11 @@ export function MatchProvider({ children }) {
           clearCurrentMatchFS(user.uid).catch(console.error);
         }
       }
+      if (action.type === 'SET_MY_TEAM' ||
+          (action.type === 'DELETE_TEAM_FROM_STATE' && action.teamId === state.myTeamId)) {
+        const myTeamId = action.type === 'SET_MY_TEAM' ? (action.teamId ?? null) : null;
+        saveSettingsFS(user.uid, { myTeamId }).catch(console.error);
+      }
       if (action.type === 'DELETE_TEAM_FROM_STATE') {
         deleteTeamFS(user.uid, action.teamId).catch(console.error);
       }
@@ -883,7 +904,7 @@ export function MatchProvider({ children }) {
       }
     }
     dispatch(action);
-  }, [user, state.currentMatch, state.matches]);
+  }, [user, state.currentMatch, state.matches, state.myTeamId]);
 
   const forceSave = useCallback(async () => {
     const match = state.currentMatch;

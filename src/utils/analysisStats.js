@@ -463,6 +463,21 @@ export function listPlayerErrors(playerId, sets, setNumbers) {
   return list.sort((a, b) => a.setNumber - b.setNumber || a.timestamp - b.timestamp);
 }
 
+// Points my team got from opponent mistakes: the reason picked on a manual +1
+// (attacked out / net touch / general), plus the "Opponent Error" action button
+// (counted as general). Manual +1s where the coach tapped Skip are "unspecified".
+export function calcOpponentErrors(events) {
+  const out = { attack_out: 0, net_touch: 0, general: 0, unspecified: 0 };
+  for (const ev of events) {
+    if (ev.type === T.OPPONENT_ERROR) out.general++;
+    else if (ev.type === 'manual_score' && ev.scoringTeam === 'home') {
+      if (ev.opponentErrorType in out) out[ev.opponentErrorType]++;
+      else out.unspecified++;
+    }
+  }
+  return { ...out, total: out.attack_out + out.net_touch + out.general };
+}
+
 export async function fetchAIInsights(analysisData) {
   const { homeTeam, opponentTeam, team, playersSummary, momentum, clutchStats, errorStats } = analysisData;
 

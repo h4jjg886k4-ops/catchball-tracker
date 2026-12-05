@@ -2,6 +2,23 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { sideLabelsFor } from '../../utils/teamLabels';
+import { OPPONENT_ERROR_REASONS } from '../../utils/constants';
+
+// Team name + side label + sets won + serving ball, shown directly above its score
+function TeamTag({ name, label, sets, serving, tone, setsText, servingText }) {
+  const strong = tone === 'green' ? 'text-green-200' : 'text-red-200';
+  const soft   = tone === 'green' ? 'text-green-700' : 'text-red-700';
+  return (
+    <div className="w-full min-w-0 text-center">
+      <div className={`flex items-center justify-center gap-1 font-black text-sm uppercase tracking-wide ${serving ? strong : 'text-slate-400'}`}>
+        {serving && <span className="text-base leading-none flex-shrink-0" title={servingText} aria-label={servingText}>🏐</span>}
+        <span className="truncate">{name}</span>
+      </div>
+      <div className={`text-[10px] font-bold ${soft}`}>{label} · {sets} {setsText}</div>
+    </div>
+  );
+}
 
 export default function ScoreHeader() {
   const { state, dispatch, saveStatus, forceSave } = useMatch();
@@ -10,6 +27,7 @@ export default function ScoreHeader() {
   const [flashHome, setFlashHome] = useState(false);
   const [flashOpp,  setFlashOpp]  = useState(false);
   const [showChangeServe, setShowChangeServe] = useState(false);
+  const [showPointReason, setShowPointReason] = useState(false);
   const prevHomeRef = useRef(0);
   const prevOppRef  = useRef(0);
 
@@ -22,6 +40,7 @@ export default function ScoreHeader() {
   const servingTeamName  = isHomeServing ? currentMatch.homeTeam.name  : currentMatch.opponentTeam.name;
   const otherTeamName    = isHomeServing ? currentMatch.opponentTeam.name : currentMatch.homeTeam.name;
   const otherServingTeam = isHomeServing ? 'opponent' : 'home';
+  const labels = sideLabelsFor(currentMatch, t);
 
   useEffect(() => {
     if (currentSet.homeScore !== prevHomeRef.current) {
@@ -38,6 +57,12 @@ export default function ScoreHeader() {
       prevOppRef.current = currentSet.opponentScore;
     }
   }, [currentSet.opponentScore]);
+
+  // +1 for my team = an opponent mistake; the reason is only an annotation on the event
+  function addHomePoint(opponentErrorType = null) {
+    dispatch({ type: 'ADJUST_SCORE', team: 'home', delta: 1, ...(opponentErrorType ? { opponentErrorType } : {}) });
+    setShowPointReason(false);
+  }
 
   function confirmChangeServe() {
     dispatch({ type: 'SET_SERVE_TEAM', servingTeam: otherServingTeam });
@@ -63,29 +88,9 @@ export default function ScoreHeader() {
         className="mx-3 mb-1.5 rounded-2xl border border-slate-700/60 overflow-hidden"
         style={{ background: 'linear-gradient(160deg, #0d1117 0%, #080d18 100%)' }}
       >
-        {/* Team names */}
-        <div className="flex items-center justify-between px-4 pt-2 pb-1">
-          <div className="flex-1 min-w-0">
-            <div className={`font-black text-sm uppercase tracking-wide truncate transition-colors ${
-              isHomeServing ? 'text-green-200' : 'text-slate-400'
-            }`}>
-              {currentMatch.homeTeam.name}
-            </div>
-            <div className="text-green-700 text-[10px] font-bold">{setsWon} {t('setsLabel')}</div>
-          </div>
-          <div className="px-3 flex-shrink-0">
-            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-widest text-center">
-              {t('setLabel')} {currentMatch.currentSetIndex + 1}
-            </div>
-          </div>
-          <div className="flex-1 min-w-0 text-right">
-            <div className={`font-black text-sm uppercase tracking-wide truncate transition-colors ${
-              !isHomeServing ? 'text-red-200' : 'text-slate-400'
-            }`}>
-              {currentMatch.opponentTeam.name}
-            </div>
-            <div className="text-red-700 text-[10px] font-bold">{setsLost} {t('setsLabel')}</div>
-          </div>
+        {/* Current set */}
+        <div className="pt-2 pb-1 text-slate-500 text-[10px] font-bold uppercase tracking-widest text-center">
+          {t('setLabel')} {currentMatch.currentSetIndex + 1}
         </div>
 
         {/* ── Serving indicator + Sub button ────────────────────────────── */}
@@ -119,10 +124,14 @@ export default function ScoreHeader() {
         <div className="flex items-center px-3 pb-3 pt-0 gap-3">
 
           {/* Home */}
-          <div className="flex-1 flex flex-col items-center gap-1">
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
+            <TeamTag
+              name={currentMatch.homeTeam.name} label={labels.home} sets={setsWon} serving={isHomeServing}
+              tone="green" setsText={t('setsLabel')} servingText={t('serving')}
+            />
             <button
               className="btn-3d btn-3d-green w-10 h-10"
-              onClick={() => dispatch({ type: 'ADJUST_SCORE', team: 'home', delta: 1 })}
+              onClick={() => setShowPointReason(true)}
             >
               <ChevronUp size={20} />
             </button>
@@ -147,7 +156,11 @@ export default function ScoreHeader() {
           <div className="text-slate-600 font-black text-2xl flex-shrink-0 pb-1">:</div>
 
           {/* Opponent */}
-          <div className="flex-1 flex flex-col items-center gap-1">
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
+            <TeamTag
+              name={currentMatch.opponentTeam.name} label={labels.opponent} sets={setsLost} serving={!isHomeServing}
+              tone="red" setsText={t('setsLabel')} servingText={t('serving')}
+            />
             <button
               className="btn-3d btn-3d-red w-10 h-10"
               onClick={() => dispatch({ type: 'ADJUST_SCORE', team: 'opponent', delta: 1 })}
@@ -200,6 +213,35 @@ export default function ScoreHeader() {
           {saveStatus.saving ? '…' : t('save')}
         </button>
       </div>
+
+      {/* ── +1 reason menu (my team scored = opponent mistake) ─────────────── */}
+      {showPointReason && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70">
+          <div className="bg-slate-800 rounded-t-2xl sm:rounded-2xl w-full max-w-sm p-4 border border-slate-600 shadow-2xl">
+            <div className="text-white font-bold text-base mb-0.5">
+              <bdi dir="ltr">+1</bdi> · {currentMatch.homeTeam.name}
+            </div>
+            <div className="text-slate-400 text-xs mb-3">{t('pointReasonTitle')}</div>
+            <div className="flex flex-col gap-2">
+              {OPPONENT_ERROR_REASONS.map(r => (
+                <button
+                  key={r.type}
+                  className="w-full py-3 px-4 rounded-xl bg-green-800/70 hover:bg-green-700 border border-green-700 text-white text-sm font-semibold text-start transition-colors active:scale-[0.98]"
+                  onClick={() => addHomePoint(r.type)}
+                >
+                  {t(r.labelKey)}
+                </button>
+              ))}
+              <button
+                className="w-full py-3 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-semibold transition-colors"
+                onClick={() => addHomePoint()}
+              >
+                {t('skip')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Change serve modal ─────────────────────────────────────────────── */}
       {showChangeServe && (

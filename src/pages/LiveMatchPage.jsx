@@ -7,6 +7,7 @@ import { VIEWS, EVENT_TYPES as T, EVENT_CONFIG, HOME_SCORE_EVENTS, OPPONENT_SCOR
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { calcPlayerStats } from '../utils/stats';
 import { findDrawingForEvent, playerErrorLabelKey } from '../utils/courtAnnotations';
+import { describeManualScore } from '../utils/teamLabels';
 import ScoreHeader from '../components/ui/ScoreHeader';
 import SubstitutionModal from '../components/modals/SubstitutionModal';
 import CourtDrawModal from '../components/modals/CourtDrawModal';
@@ -227,7 +228,7 @@ export default function LiveMatchPage() {
                     .join(' → ');
                 } else {
                   const evPlayer = players.find(p => p.id === ev.playerId);
-                  label = isManual ? t('manualScore')
+                  label = isManual ? describeManualScore(ev, currentMatch, t)
                     : conf && EVENT_TYPE_I18N_KEY[conf.type]
                     ? t(EVENT_TYPE_I18N_KEY[conf.type]) : conf?.label ?? ev.type;
                   subLine = evPlayer ? `#${evPlayer.number} ${evPlayer.name}` : null;
@@ -253,7 +254,9 @@ export default function LiveMatchPage() {
                     <span className="text-base flex-shrink-0">{conf?.emoji ?? '•'}</span>
                     {/* Label + player/sub line */}
                     <div className="flex-1 min-w-0">
-                      <div className={`text-[11px] font-semibold truncate ${isSub ? 'text-blue-300' : 'text-slate-200'}`}>{label}</div>
+                      <div className={`text-[11px] font-semibold truncate ${
+                        isSub ? 'text-blue-300' : isManual ? (isHome ? 'text-green-300' : 'text-red-300') : 'text-slate-200'
+                      }`}>{label}</div>
                       {subLine && (
                         <div className="text-[10px] text-slate-500 truncate">{subLine}</div>
                       )}

@@ -3,6 +3,7 @@ import { X, Download } from 'lucide-react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { normalizeDrawing } from '../../utils/courtOrientation';
+import { sideLabelsFor } from '../../utils/teamLabels';
 
 const COURT_COLOR = '#0f2640';
 const LINE_COLOR  = '#93c5fd';
@@ -205,6 +206,20 @@ function generateArrows(ctx, drawings, w, h) {
   });
 }
 
+// 🏐 where the ball landed, for annotated drawings (normalized to opponent-on-top)
+function drawBallLandings(ctx, drawings, w, h) {
+  drawings.forEach(raw => {
+    const pt = normalizeDrawing(raw).ballLanding;
+    if (!pt) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(251,191,36,0.25)';
+    ctx.beginPath(); ctx.arc(pt.x * w, pt.y * h, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🏐', pt.x * w, pt.y * h);
+    ctx.restore();
+  });
+}
+
 function drawLegend(ctx, w, h) {
   const padX = 10, padY = 10;
   const bw = 148, bh = 52;
@@ -255,8 +270,9 @@ export default function HeatmapModal() {
   const activeDrawings = activeTab === 'attacks' ? attackDrawings : blockingDrawings;
   const taggedErrorCount = activeDrawings.reduce((n, d) => n + (d.playerErrors?.length || 0), 0);
 
-  const attackLabels   = { top: t('courtOpponentAttacks'), bottom: t('courtHomeDefense') };
-  const blockingLabels = { top: t('courtBlockingMistakes'), bottom: t('courtBlockingPosition') };
+  const sides = sideLabelsFor(currentMatch, t);
+  const attackLabels   = { top: t('courtSideAttacks', { team: sides.opponent }), bottom: t('courtSideDefense', { team: sides.home }) };
+  const blockingLabels = { top: t('courtBlockingMistakes'), bottom: t('courtSideCourt', { team: sides.home }) };
   const activeLabels   = activeTab === 'attacks' ? attackLabels : blockingLabels;
 
   useEffect(() => {
@@ -271,6 +287,7 @@ export default function HeatmapModal() {
     drawCourtBase(ctx, canvas.width, canvas.height, activeLabels.top, activeLabels.bottom);
     if (activeDrawings.length > 0) {
       generateArrows(ctx, activeDrawings, canvas.width, canvas.height);
+      drawBallLandings(ctx, activeDrawings, canvas.width, canvas.height);
       drawLegend(ctx, canvas.width, canvas.height);
     }
   }, [showHeatmap, activeTab, attackDrawings.length, blockingDrawings.length]);

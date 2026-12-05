@@ -4,9 +4,9 @@ import { EVENT_TYPES as T } from './constants';
 import { mirrorPoint } from './courtOrientation';
 
 export const PLAYER_ERROR_TYPES = [
-  { type: T.DEFENSE_ERROR,          labelKey: 'annotDefenceError' },
-  { type: T.BLOCK_ERROR,            labelKey: 'annotBlockPositionError' },
-  { type: T.DEFENCE_LOCATION_ERROR, labelKey: 'annotLocationError' },
+  { type: T.DEFENSE_ERROR,          labelKey: 'annotDefenceError',       shortKey: 'annotDefenceShort' },
+  { type: T.BLOCK_ERROR,            labelKey: 'annotBlockPositionError', shortKey: 'annotBlockShort' },
+  { type: T.DEFENCE_LOCATION_ERROR, labelKey: 'annotLocationError',      shortKey: 'annotLocationShort' },
 ];
 
 export function playerErrorLabelKey(errorType) {

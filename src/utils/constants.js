@@ -126,6 +126,13 @@ export const EVENT_CONFIG = [
   { type: T.SUBSTITUTION,            label: 'Substitution',             emoji: '🔄', score: null, color: 'slate', category: 'other' },
 ];
 
+// Why my team got a manual +1 (saved as opponentErrorType on the event)
+export const OPPONENT_ERROR_REASONS = [
+  { type: 'attack_out', labelKey: 'oppErrAttackOut', shortKey: 'oppErrAttackOutShort' },
+  { type: 'net_touch',  labelKey: 'oppErrNetTouch',  shortKey: 'oppErrNetTouchShort' },
+  { type: 'general',    labelKey: 'oppErrGeneral',   shortKey: 'oppErrGeneralShort' },
+];
+
 export const POSITIONS = {
   SETTER: 'Setter',
   OPPOSITE: 'Opposite',

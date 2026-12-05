@@ -1,10 +1,11 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Undo2, Trash2, Check, ArrowUpDown, X } from 'lucide-react';
+import { Undo2, Trash2, Check, ArrowUpDown, X, Tag } from 'lucide-react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { COURT_ORIENTATION, isFlipped, mirrorPaths, mirrorPoint } from '../../utils/courtOrientation';
 import { PLAYER_ERROR_TYPES, defaultPlayerPositions } from '../../utils/courtAnnotations';
+import { sideLabelsFor } from '../../utils/teamLabels';
 
 const COURT_COLOR = '#1a3a5c';
 const LINE_COLOR = '#93c5fd';
@@ -13,8 +14,47 @@ const DRAW_COLOR = '#ff6b35';
 const DRAW_WIDTH = 3;
 const ATTACK_END_COLOR = '#ef4444';
 const DRAG_THRESHOLD_PX = 6;
+const COURT_MARGIN_PX = 20;            // must match drawCourt()
+const PLAYER_RADIUS_PX = 22;           // half the w-11 circle
+const BALL_PARKED = { x: 0.92, y: 0.05 }; // ball waits in the corner until dragged
 
-const clamp01 = v => Math.min(1, Math.max(0, v));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Player circles stay wholly inside the court lines; the ball may land just outside them
+function markerBounds(kind, rect) {
+  if (kind === 'ball') return { x0: 0.02, x1: 0.98, y0: 0.02, y1: 0.98 };
+  const inset = COURT_MARGIN_PX + PLAYER_RADIUS_PX;
+  const mx = inset / rect.width, my = inset / rect.height;
+  return { x0: mx, x1: 1 - mx, y0: my, y1: 1 - my };
+}
+
+// Dashed arrow from the attack start to where the ball landed
+function drawBallArrow(ctx, from, to, w, h) {
+  const sx = from.x * w, sy = from.y * h, ex = to.x * w, ey = to.y * h;
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.fillStyle = '#fbbf24';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.setLineDash([]);
+  const a = Math.atan2(ey - sy, ex - sx), L = 13;
+  ctx.beginPath();
+  ctx.moveTo(ex, ey);
+  ctx.lineTo(ex - L * Math.cos(a - 0.4), ey - L * Math.sin(a - 0.4));
+  ctx.lineTo(ex - L * Math.cos(a + 0.4), ey - L * Math.sin(a + 0.4));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawBallMarker(ctx, pt, w, h) {
+  ctx.save();
+  ctx.font = '20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🏐', pt.x * w, pt.y * h);
+  ctx.restore();
+}
 
 // Burn the player circles into the saved snapshot (they're HTML on screen, not canvas)
 function drawPlayerMarkers(ctx, w, h, markers) {
@@ -157,7 +197,8 @@ export default function CourtDrawModal() {
   const isBlockingMistake = pendingCourtDraw?.eventType === 'block_mistake';
   // Player annotations only on the manual "+1 opponent" popup
   const isManual = pendingCourtDraw?.eventType === 'manual';
-  const courtLabels = { opponent: t('courtOpponent'), home: t('courtHome') };
+  const sideLabels = sideLabelsFor(currentMatch, t);
+  const courtLabels = { opponent: sideLabels.opponent.toLocaleUpperCase(), home: sideLabels.home.toLocaleUpperCase() };
   const flipped = isFlipped(currentMatch?.courtOrientation);
 
   // The modal mounts fresh each time it opens, so initial state = current rotation
@@ -166,7 +207,8 @@ export default function CourtDrawModal() {
   const [playerPos, setPlayerPos]       = useState(() => defaultPlayerPositions(drawSet?.rotation, flipped));
   const [movedAny, setMovedAny]         = useState(false);
   const [playerErrors, setPlayerErrors] = useState([]); // [{ playerId, errorType }]
-  const [menuFor, setMenuFor]           = useState(null);
+  const [panelFor, setPanelFor]         = useState(null);  // player whose error panel is open
+  const [ball, setBall]                 = useState(null);  // { x, y } once the 🏐 has been placed
   const dragRef = useRef(null);
 
   const redraw = useCallback(() => {
@@ -180,7 +222,9 @@ export default function CourtDrawModal() {
     if (currentPath && currentPath.points.length > 1) {
       drawPaths(ctx, [currentPath], w, h);
     }
-  }, [paths, currentPath, courtLabels.opponent, courtLabels.home, flipped]);
+    const attackStart = paths[0]?.points[0];
+    if (ball && attackStart) drawBallArrow(ctx, attackStart, ball, w, h);
+  }, [paths, currentPath, courtLabels.opponent, courtLabels.home, flipped, ball]);
 
   useEffect(() => {
     redraw();
@@ -222,7 +266,7 @@ export default function CourtDrawModal() {
 
   function onStart(e) {
     e.preventDefault();
-    setMenuFor(null);
+    setPanelFor(null);
     if (isEraser) {
       const pos = getPos(e);
       const canvas = canvasRef.current;
@@ -259,42 +303,64 @@ export default function CourtDrawModal() {
     setCurrentPath(null);
   }
 
-  // ── Player circles: drag to move, tap (no drag) to open the error menu ──
-  function onPlayerPointerDown(e) {
-    const { playerId } = e.currentTarget.dataset;
+  // ── Draggable markers (player circles + ball) ───────────────────────────
+  // The offset between finger and marker centre is kept for the whole drag, the
+  // marker is moved straight in the DOM once per animation frame, and React
+  // state is only updated on release — so the board doesn't re-render per move.
+  function onMarkerPointerDown(e) {
+    const el = e.currentTarget;
     e.preventDefault();
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragRef.current = { playerId, sx: e.clientX, sy: e.clientY, dragging: false };
-  }
-
-  function onPlayerPointerMove(e) {
-    const { playerId } = e.currentTarget.dataset;
-    const drag = dragRef.current;
-    if (!drag || drag.playerId !== playerId) return;
-    e.preventDefault();
-    if (!drag.dragging && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_THRESHOLD_PX) return;
-    drag.dragging = true;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const pos = {
-      x: clamp01((e.clientX - rect.left) / rect.width),
-      y: clamp01((e.clientY - rect.top) / rect.height),
+    el.setPointerCapture?.(e.pointerId);
+    const r = el.getBoundingClientRect();
+    dragRef.current = {
+      kind: el.dataset.kind, id: el.dataset.id, el, pointerId: e.pointerId,
+      offX: e.clientX - (r.left + r.width / 2), offY: e.clientY - (r.top + r.height / 2),
+      sx: e.clientX, sy: e.clientY, moved: false, pos: null, raf: 0,
     };
-    setPlayerPos(prev => ({ ...prev, [playerId]: pos }));
-    setMovedAny(true);
-    setMenuFor(null);
   }
 
-  function onPlayerPointerUp(e) {
-    const { playerId } = e.currentTarget.dataset;
-    const drag = dragRef.current;
-    dragRef.current = null;
-    if (drag && drag.playerId === playerId && !drag.dragging) {
-      setMenuFor(cur => (cur === playerId ? null : playerId));
+  function onMarkerPointerMove(e) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_THRESHOLD_PX) return;
+    d.moved = true;
+    const rect = canvasRef.current.getBoundingClientRect();   // fresh each move (scroll / rotate safe)
+    const b = markerBounds(d.kind, rect);
+    d.pos = {
+      x: clamp((e.clientX - d.offX - rect.left) / rect.width, b.x0, b.x1),
+      y: clamp((e.clientY - d.offY - rect.top) / rect.height, b.y0, b.y1),
+    };
+    if (!d.raf) {
+      d.raf = requestAnimationFrame(() => {
+        d.raf = 0;
+        d.el.style.left = `${d.pos.x * 100}%`;
+        d.el.style.top  = `${d.pos.y * 100}%`;
+      });
     }
   }
 
-  function onPlayerPointerCancel() {
+  function onMarkerPointerUp(e) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (d.raf) cancelAnimationFrame(d.raf);
+    if (d.moved && d.pos) {
+      if (d.kind === 'ball') {
+        setBall(d.pos);
+      } else {
+        setPlayerPos(prev => ({ ...prev, [d.id]: d.pos }));
+        setMovedAny(true);
+      }
+    } else if (d.kind === 'player') {
+      setPanelFor(cur => (cur === d.id ? null : d.id));   // a tap opens the error panel
+    }
+  }
+
+  function onMarkerPointerCancel() {
+    const d = dragRef.current;
+    if (d?.raf) cancelAnimationFrame(d.raf);
     dragRef.current = null;
   }
 
@@ -309,6 +375,7 @@ export default function CourtDrawModal() {
     setPaths(prev => mirrorPaths(prev));
     setCurrentPath(null);
     setPlayerPos(prev => Object.fromEntries(Object.entries(prev).map(([id, pt]) => [id, mirrorPoint(pt)])));
+    setBall(prev => (prev ? mirrorPoint(prev) : prev));
     dispatch({
       type: 'SET_COURT_ORIENTATION',
       orientation: flipped ? COURT_ORIENTATION.NORMAL : COURT_ORIENTATION.FLIPPED,
@@ -324,10 +391,12 @@ export default function CourtDrawModal() {
           number: players.find(p => p.id === id)?.number ?? '',
           tagged: playerErrors.some(e => e.playerId === id),
         })));
+      if (ball) drawBallMarker(canvas.getContext('2d'), ball, canvas.width, canvas.height);
     }
     const imageData = canvas.toDataURL('image/png');
     const lastPath = paths[paths.length - 1];
-    const endPoint = lastPath?.points[lastPath.points.length - 1] || null;
+    // A placed ball is the arrow end (with or without a drawn line)
+    const endPoint = ball ?? lastPath?.points[lastPath.points.length - 1] ?? null;
     const startPoint = paths[0]?.points[0] || null;
     // Generate ID here so syncDispatch can reference the same ID to save imageData
     // to the drawings sub-collection before the reducer stores the drawing in state.
@@ -336,6 +405,7 @@ export default function CourtDrawModal() {
     const annotations = isManual ? {
       playerPositions: movedAny ? Object.entries(playerPos).map(([playerId, pt]) => ({ playerId, x: pt.x, y: pt.y })) : [],
       playerErrors,
+      ...(ball ? { ballLanding: ball } : {}),
     } : {};
     dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, imageData, ...annotations });
   }
@@ -372,7 +442,14 @@ export default function CourtDrawModal() {
       {/* Instruction + flip toggle */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 flex-shrink-0">
         <span className="text-slate-400 text-xs min-w-0">
-          {isManual ? t('annotateHint') : isBlockingMistake ? t('drawBlockingHint') : t('drawAttackHint')}
+          {isManual ? (
+            <>
+              <span className="flex items-center gap-1 text-amber-300 font-semibold text-[13px]">
+                <Tag size={13} className="flex-shrink-0" /> {t('tapPlayerToTag')}
+              </span>
+              <span className="block text-slate-400">{t('annotateDragHint')}</span>
+            </>
+          ) : isBlockingMistake ? t('drawBlockingHint') : t('drawAttackHint')}
         </span>
         <button
           className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold flex-shrink-0 transition-colors active:scale-95 ${
@@ -385,7 +462,7 @@ export default function CourtDrawModal() {
           aria-label={t('flipCourt')}
         >
           <ArrowUpDown size={13} />
-          {flipped ? t('myTeamTop') : t('myTeamBottom')}
+          {flipped ? t('sideAtTop', { team: sideLabels.home }) : t('sideAtBottom', { team: sideLabels.home })}
         </button>
       </div>
 
@@ -406,79 +483,113 @@ export default function CourtDrawModal() {
         {isManual && Object.entries(playerPos).map(([playerId, pt]) => {
           const player = players.find(p => p.id === playerId);
           if (!player) return null;
-          const tagged = playerErrors.some(e => e.playerId === playerId);
-          const open = menuFor === playerId;
+          const tags = playerErrors.filter(e => e.playerId === playerId);
+          const open = panelFor === playerId;
           return (
             <button
               key={playerId}
               type="button"
-              className={`absolute w-10 h-10 -ml-5 -mt-5 rounded-full border-2 flex items-center justify-center text-sm font-black text-white shadow-lg select-none transition-colors ${
-                tagged ? 'bg-red-900 border-red-500' : open ? 'bg-blue-600 border-white' : 'bg-blue-700 border-blue-200'
+              className={`absolute w-11 h-11 -ml-[22px] -mt-[22px] rounded-full border-2 flex items-center justify-center text-sm font-black text-white shadow-lg select-none ${
+                tags.length ? 'bg-red-900 border-red-500' : open ? 'bg-blue-600 border-white' : 'bg-blue-700 border-blue-200'
               }`}
               style={{ left: `${pt.x * 100}%`, top: `${pt.y * 100}%`, touchAction: 'none' }}
               dir="ltr"
-              data-player-id={playerId}
-              onPointerDown={onPlayerPointerDown}
-              onPointerMove={onPlayerPointerMove}
-              onPointerUp={onPlayerPointerUp}
-              onPointerCancel={onPlayerPointerCancel}
+              data-kind="player"
+              data-id={playerId}
+              aria-label={`#${player.number} ${player.name} — ${t('tapPlayerToTag')}`}
+              onPointerDown={onMarkerPointerDown}
+              onPointerMove={onMarkerPointerMove}
+              onPointerUp={onMarkerPointerUp}
+              onPointerCancel={onMarkerPointerCancel}
             >
               {player.number}
-              {tagged && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 border border-white flex items-center justify-center">
-                  <X size={10} strokeWidth={3} />
+              {/* tag badge = "tap me" */}
+              <span className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full border border-white flex items-center justify-center ${
+                tags.length ? 'bg-red-500' : 'bg-amber-500'
+              }`}>
+                <Tag size={10} strokeWidth={3} />
+              </span>
+              {tags.length > 0 && (
+                <span className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 flex gap-0.5 pointer-events-none">
+                  {tags.map(tg => (
+                    <span key={tg.errorType} className="px-1 rounded bg-red-600 text-[9px] leading-[14px] font-bold whitespace-nowrap">
+                      {t(PLAYER_ERROR_TYPES.find(p => p.type === tg.errorType)?.shortKey ?? 'errorsLabel')}
+                    </span>
+                  ))}
                 </span>
               )}
             </button>
           );
         })}
 
-        {/* Inline error menu next to the tapped player */}
-        {isManual && menuFor && playerPos[menuFor] && (() => {
-          const pt = playerPos[menuFor];
-          const player = players.find(p => p.id === menuFor);
-          const horiz = pt.x < 0.35 ? { left: `${pt.x * 100}%` }
-            : pt.x > 0.65 ? { right: `${(1 - pt.x) * 100}%` }
-            : { left: `${pt.x * 100}%`, transform: 'translateX(-50%)' };
-          const vert = pt.y > 0.5
-            ? { bottom: `calc(${(1 - pt.y) * 100}% + 26px)` }
-            : { top: `calc(${pt.y * 100}% + 26px)` };
-          return (
-            <div
-              className="absolute z-10 w-48 bg-slate-800 border border-slate-600 rounded-xl shadow-2xl p-2"
-              style={{ ...horiz, ...vert }}
-              onPointerDown={e => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-1.5 px-1">
-                <span className="text-white text-xs font-bold truncate">
-                  <span dir="ltr">#{player?.number}</span> {player?.name}
-                </span>
-                <button type="button" className="text-slate-400 hover:text-white flex-shrink-0" onClick={() => setMenuFor(null)}>
-                  <X size={14} />
-                </button>
-              </div>
-              <div className="flex flex-col gap-1">
-                {PLAYER_ERROR_TYPES.map(({ type, labelKey }) => {
-                  const on = playerErrors.some(e => e.playerId === menuFor && e.errorType === type);
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-                        on ? 'bg-red-900/70 border-red-600 text-red-100' : 'bg-slate-700 border-slate-600 text-slate-200 hover:bg-slate-600'
-                      }`}
-                      onClick={() => toggleError(menuFor, type)}
-                    >
-                      {t(labelKey)}
-                      {on && <Check size={13} className="flex-shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
+        {/* Ball marker: drag it to where the ball landed / went out */}
+        {isManual && (
+          <button
+            type="button"
+            className={`absolute w-10 h-10 -ml-5 -mt-5 rounded-full flex items-center justify-center text-2xl select-none ${
+              ball ? 'bg-yellow-400/20 ring-2 ring-yellow-400' : 'bg-slate-800/80 border-2 border-dashed border-slate-300 animate-pulse'
+            }`}
+            style={{ left: `${(ball ?? BALL_PARKED).x * 100}%`, top: `${(ball ?? BALL_PARKED).y * 100}%`, touchAction: 'none' }}
+            data-kind="ball"
+            data-id="ball"
+            aria-label={t('ballMarkerHint')}
+            title={t('ballMarkerHint')}
+            onPointerDown={onMarkerPointerDown}
+            onPointerMove={onMarkerPointerMove}
+            onPointerUp={onMarkerPointerUp}
+            onPointerCancel={onMarkerPointerCancel}
+          >
+            🏐
+          </button>
+        )}
       </div>
+
+      {/* Error panel for the tapped player */}
+      {isManual && panelFor && (() => {
+        const player = players.find(p => p.id === panelFor);
+        return (
+          <div className="absolute inset-x-2 bottom-2 z-20 rounded-2xl border border-amber-600/70 bg-slate-800 p-3 shadow-2xl animate-slide-up">
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-blue-700 border-2 border-blue-200 flex items-center justify-center text-white font-black flex-shrink-0" dir="ltr">
+                  {player?.number}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-white font-bold truncate">{player?.name}</div>
+                  <div className="text-slate-400 text-xs">{t('markErrorsFor')}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 flex items-center justify-center text-slate-200 flex-shrink-0"
+                onClick={() => setPanelFor(null)}
+                aria-label={t('closeBtn')}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {PLAYER_ERROR_TYPES.map(({ type, labelKey }) => {
+                const on = playerErrors.some(e => e.playerId === panelFor && e.errorType === type);
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={on}
+                    className={`min-h-[56px] px-2 py-2 rounded-xl border-2 text-sm font-bold leading-tight flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+                      on ? 'bg-red-700 border-red-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-100 hover:bg-slate-600'
+                    }`}
+                    onClick={() => toggleError(panelFor, type)}
+                  >
+                    {on && <Check size={16} />}
+                    {t(labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 pb-4 flex-shrink-0 gap-3">

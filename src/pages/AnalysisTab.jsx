@@ -14,12 +14,13 @@ import {
   buildScoreTimeline, fetchAIInsights,
   calcServeEfficiency, detectMomentumShifts,
   calcFrontRowCombos, calcBlockingZoneStats,
-  rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS,
+  rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors,
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
-import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from '../utils/constants';
+import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS } from '../utils/constants';
 import { findDrawingForEvent, playerErrorLabelKey } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
+import { describeManualScore } from '../utils/teamLabels';
 import EffValue from '../components/ui/EffValue';
 
 const ERROR_RED_RAMP = ['#7f1d1d', '#991b1b', '#b91c1c', '#dc2626', '#ef4444', '#f87171'];
@@ -635,6 +636,41 @@ function ErrorAnalysisSection({ playerAdvancedList, errorStateMap, t }) {
   );
 }
 
+// ── Opponent errors (points we got from their mistakes) ───────────────────────
+function OpponentErrorsSection({ allEvents, opponentName, t }) {
+  const counts = useMemo(() => calcOpponentErrors(allEvents), [allEvents]);
+  if (!counts.total && !counts.unspecified) return null;
+  const rows = OPPONENT_ERROR_REASONS.map(r => ({ key: r.type, label: t(r.labelKey), count: counts[r.type] }));
+  const max = Math.max(1, ...rows.map(r => r.count));
+  return (
+    <Card>
+      <SectionHeader
+        title={t('opponentErrorsTitle', { team: opponentName })}
+        icon={AlertTriangle}
+        action={<span className="text-green-400 text-xs font-bold tabular-nums">{t('pointsForUs', { n: counts.total })}</span>}
+      />
+      <div className="p-4 space-y-2.5">
+        {rows.map(r => (
+          <div key={r.key}>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-slate-300">{r.label}</span>
+              <span className="text-slate-400 tabular-nums">
+                {r.count}{counts.total > 0 ? ` (${Math.round(r.count / counts.total * 100)}%)` : ''}
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-slate-700 overflow-hidden">
+              <div className="h-full rounded-full bg-green-600" style={{ width: `${r.count / max * 100}%` }} />
+            </div>
+          </div>
+        ))}
+        {counts.unspecified > 0 && (
+          <div className="text-slate-500 text-[11px] pt-1">{t('oppErrUnspecified', { n: counts.unspecified })}</div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 // ── Front Row Combination Analysis ────────────────────────────────────────────
 function FrontRowComboSection({ combos, t }) {
   if (!combos.length) {
@@ -1050,10 +1086,16 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
                   isHomeScore ? 'bg-green-500' : isOppScore ? 'bg-red-500' : 'bg-slate-600'
                 }`} />
                 <div className="flex-1 min-w-0">
-                  <span className="text-slate-300">{p ? p.name : '—'}</span>
-                  <span className="text-slate-500 ml-2">
-                    {isManual ? t('manualScore') : EVENT_TYPE_I18N_KEY[ev.type] ? t(EVENT_TYPE_I18N_KEY[ev.type]) : ev.type}
-                  </span>
+                  {isManual ? (
+                    <span className={isHomeScore ? 'text-green-300' : 'text-red-300'}>{describeManualScore(ev, currentMatch, t)}</span>
+                  ) : (
+                    <>
+                      <span className="text-slate-300">{p ? p.name : '—'}</span>
+                      <span className="text-slate-500 ml-2">
+                        {EVENT_TYPE_I18N_KEY[ev.type] ? t(EVENT_TYPE_I18N_KEY[ev.type]) : ev.type}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="text-slate-400 font-mono text-[10px] tabular-nums">
                   {ev.homeScore ?? '?'}–{ev.opponentScore ?? '?'}
@@ -1248,6 +1290,9 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
       {/* 13. Error Breakdown */}
       <ErrorBreakdownChart allEvents={filteredEvents} t={t} />
+
+      {/* 13b. Opponent errors */}
+      <OpponentErrorsSection allEvents={filteredEvents} opponentName={currentMatch.opponentTeam.name} t={t} />
 
       {/* 14. Detailed Player Stats */}
       <DetailedPlayerStats playerAdvancedList={playerAdvancedList} players={players} t={t} />

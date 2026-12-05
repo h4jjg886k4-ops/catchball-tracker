@@ -6,6 +6,7 @@ import { VIEWS } from '../utils/constants';
 import { calcPlayerStats, calcTeamStats, calcSetStats } from '../utils/stats';
 import { calcAdvancedPlayerStats, rankByContribution, pickBestPlayer } from '../utils/analysisStats';
 import EffValue from '../components/ui/EffValue';
+import { sideLabelsFor } from '../utils/teamLabels';
 import { exportToExcel, exportToPDF } from '../utils/export';
 import AnalysisTab from './AnalysisTab';
 import ReassignPlayerModal from '../components/modals/ReassignPlayerModal';
@@ -256,14 +257,16 @@ export default function StatsPage({ sharedMatch = null }) {
         {/* Score summary */}
         <div className="flex items-center justify-center gap-6 pb-4 px-4">
           <div className="text-center">
-            <div className="text-xs text-slate-400 uppercase tracking-wider mb-1">{currentMatch.homeTeam.name}</div>
+            <div className="text-xs text-slate-400 uppercase tracking-wider">{currentMatch.homeTeam.name}</div>
+            <div className="text-[10px] text-green-700 font-bold mb-1">{sideLabelsFor(currentMatch, t).home}</div>
             <div className="text-4xl font-black text-green-400 tabular-nums">
               {currentMatch.sets.filter(s => s.winner === 'home').length}
             </div>
           </div>
           <div className="text-slate-600 text-xl font-light">{t('setsWon')}</div>
           <div className="text-center">
-            <div className="text-xs text-slate-400 uppercase tracking-wider mb-1">{currentMatch.opponentTeam.name}</div>
+            <div className="text-xs text-slate-400 uppercase tracking-wider">{currentMatch.opponentTeam.name}</div>
+            <div className="text-[10px] text-red-700 font-bold mb-1">{sideLabelsFor(currentMatch, t).opponent}</div>
             <div className="text-4xl font-black text-red-400 tabular-nums">
               {currentMatch.sets.filter(s => s.winner === 'opponent').length}
             </div>

@@ -27,6 +27,7 @@ export function normalizeDrawing(drawing) {
     startPoint: mirrorPoint(drawing.startPoint),
     endPoint: mirrorPoint(drawing.endPoint),
     ...(drawing.playerPositions ? { playerPositions: drawing.playerPositions.map(mirrorPoint) } : {}),
+    ...(drawing.ballLanding ? { ballLanding: mirrorPoint(drawing.ballLanding) } : {}),
     flipped: false,
   };
 }

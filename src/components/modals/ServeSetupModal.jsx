@@ -1,12 +1,14 @@
 import React from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { sideLabelsFor } from '../../utils/teamLabels';
 
 export default function ServeSetupModal() {
   const { state, dispatch } = useMatch();
   const { t } = useLanguage();
   const { currentMatch } = state;
   if (!currentMatch) return null;
+  const labels = sideLabelsFor(currentMatch, t);
 
   function select(servingTeam) {
     dispatch({ type: 'SET_SERVE_TEAM', servingTeam });
@@ -29,7 +31,7 @@ export default function ServeSetupModal() {
             onClick={() => select('home')}
           >
             {currentMatch.homeTeam.name}
-            <div className="text-green-200 font-normal text-sm mt-0.5">{t('myTeam')}</div>
+            <div className="text-green-200 font-normal text-sm mt-0.5">{labels.home}</div>
           </button>
 
           <button
@@ -37,7 +39,7 @@ export default function ServeSetupModal() {
             onClick={() => select('opponent')}
           >
             {currentMatch.opponentTeam.name}
-            <div className="text-red-200 font-normal text-sm mt-0.5">{t('opponent')}</div>
+            <div className="text-red-200 font-normal text-sm mt-0.5">{labels.opponent}</div>
           </button>
         </div>
       </div>

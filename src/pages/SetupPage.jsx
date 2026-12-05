@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronUp, Save, Check, AlertCircle, Loader2 } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronUp, Save, Check, AlertCircle, Loader2, Star, ArrowLeftRight } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useMatch } from '../context/MatchContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { saveTeamFS } from '../utils/firestore';
 import { POSITIONS, VIEWS } from '../utils/constants';
+import { resolveSideLabels } from '../utils/teamLabels';
 
 const POSITION_LIST = Object.values(POSITIONS);
 
@@ -114,9 +115,22 @@ function SavedTeamsPanel({ type, accentColor, onLoad, t }) {
               key={team.id}
               className="flex items-center gap-2 bg-slate-800 rounded-lg px-3 py-2.5 border border-slate-700"
             >
+              {/* Only one saved team can be "my team" */}
+              <button
+                className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors hover:bg-slate-700"
+                onClick={() => dispatch({ type: 'SET_MY_TEAM', teamId: state.myTeamId === team.id ? null : team.id })}
+                title={t('thisIsMyTeam')}
+                aria-label={t('thisIsMyTeam')}
+                aria-pressed={state.myTeamId === team.id}
+              >
+                <Star size={16} className={state.myTeamId === team.id ? 'text-yellow-400 fill-yellow-400' : 'text-slate-500'} />
+              </button>
               <div className="flex-1 min-w-0">
                 <div className="text-white font-semibold text-sm truncate">{team.name}</div>
-                <div className="text-slate-500 text-xs">{t('savedPlayersCount', { n: team.players.length })}</div>
+                <div className="text-slate-500 text-xs">
+                  {t('savedPlayersCount', { n: team.players.length })}
+                  {state.myTeamId === team.id && <span className="text-yellow-400 ms-1.5">★ {t('myTeam')}</span>}
+                </div>
               </div>
               <button
                 className={`px-3 py-1.5 rounded-lg border ${accent.btnBorder} ${accent.text} text-xs font-semibold ${accent.btnHover} transition-colors`}
@@ -214,7 +228,7 @@ function SaveTeamButton({ teamName, players, type, isHome, t }) {
 
 // ── Main SetupPage ────────────────────────────────────────────────────────
 export default function SetupPage() {
-  const { dispatch, navigate } = useMatch();
+  const { state, dispatch, navigate } = useMatch();
   const { t } = useLanguage();
 
   const [homeTeamName, setHomeTeamName] = useState('');
@@ -247,6 +261,20 @@ export default function SetupPage() {
     setError('');
   }
 
+  // ── Side labels: starred "my team" decides; otherwise the coach picks ────
+  const myTeamName = state.savedTeams.find(tm => tm.id === state.myTeamId)?.name ?? null;
+  const sideLabels = resolveSideLabels(homeTeamName, oppTeamName, myTeamName);
+
+  // Make the opponent-tab team the analyzed (tracked) side by swapping the tabs
+  function swapSides() {
+    const homeName = homeTeamName, homeList = players;
+    setHomeTeamName(oppTeamName);
+    setOppTeamName(homeName);
+    setPlayers(oppPlayers.map(p => ({ position: '', ...p })));
+    setOppPlayers(homeList.map(p => { const opp = { ...p }; delete opp.position; return opp; }));
+    setError('');
+  }
+
   // ── Start match ─────────────────────────────────────────────────────────
   function handleStart() {
     if (!homeTeamName.trim()) { setError(t('errEnterTeamName')); setTab('home'); return; }
@@ -256,6 +284,7 @@ export default function SetupPage() {
 
     dispatch({
       type: 'SETUP_COMPLETE',
+      sideLabels: { home: sideLabels.home, opponent: sideLabels.opponent },
       homeTeam: {
         name: homeTeamName.trim(),
         players: validPlayers.map(p => ({ ...p, name: p.name.trim() })),
@@ -288,7 +317,7 @@ export default function SetupPage() {
           }`}
           onClick={() => setTab('home')}
         >
-          {t('myTeam')}
+          {t(sideLabels.home)}
         </button>
         <button
           className={`flex-1 py-3 text-sm font-semibold transition-colors ${
@@ -296,7 +325,7 @@ export default function SetupPage() {
           }`}
           onClick={() => setTab('opponent')}
         >
-          {t('opponent')}
+          {t(sideLabels.opponent)}
         </button>
       </div>
 
@@ -405,6 +434,26 @@ export default function SetupPage() {
             </div>
 
             <SaveTeamButton teamName={oppTeamName} players={oppPlayers} type="opponent" isHome={false} t={t} />
+
+            {/* Neither (or both) teams is the starred "my team": coach picks the analyzed side */}
+            {sideLabels.needsPick && homeTeamName.trim() && oppTeamName.trim() && (
+              <div className="mt-5 rounded-xl border border-slate-700 bg-slate-800 p-3">
+                <div className="text-slate-300 text-sm font-semibold mb-1">{t('pickAnalyzedTeam')}</div>
+                <div className="text-slate-500 text-xs mb-3">{t('pickAnalyzedTeamHint')}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button className="py-2.5 px-2 rounded-lg border-2 border-blue-500 bg-blue-900/40 text-white text-sm font-bold truncate" aria-pressed="true">
+                    <Check size={14} className="inline me-1" />{homeTeamName}
+                  </button>
+                  <button
+                    className="py-2.5 px-2 rounded-lg border-2 border-slate-600 bg-slate-700 hover:border-blue-500 text-slate-200 text-sm font-semibold truncate flex items-center justify-center gap-1"
+                    onClick={swapSides}
+                    aria-pressed="false"
+                  >
+                    <ArrowLeftRight size={14} className="flex-shrink-0" />{oppTeamName}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <button
               className="w-full mt-6 py-4 rounded-xl bg-green-700 hover:bg-green-600 text-white font-bold text-xl transition-colors active:scale-98 shadow-lg shadow-green-900/40"
