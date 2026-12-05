@@ -319,7 +319,7 @@ export default function StatsPage({ sharedMatch = null }) {
                   value={teamStats.serveEffPct !== null
                     ? `${teamStats.serveEffPct}% (${teamStats.serveEffWins}/${teamStats.serveEffTotal})`
                     : '—'}
-                  label={t('gainPointAfterServe')}
+                  label={t('holdPctLabel')}
                   color="blue"
                   size="lg"
                 />

@@ -6,13 +6,13 @@ import {
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  LineChart, Line, ReferenceLine, Cell, ResponsiveContainer, LabelList,
+  LineChart, Line, ReferenceLine, ReferenceArea, Cell, ResponsiveContainer, LabelList,
 } from 'recharts';
 import {
   calcAdvancedPlayerStats, calcAdvancedTeamStats,
   calcMomentum, calcClutchStats, calcErrorByGameState,
-  buildScoreTimeline, fetchAIInsights,
-  calcServeEfficiency, detectMomentumShifts,
+  fetchAIInsights,
+
   calcFrontRowCombos, calcBlockingZoneStats,
   rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors, calcTeamClutch,
 } from '../utils/analysisStats';
@@ -20,6 +20,7 @@ import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS, STATS_VERSION } from '../utils/constants';
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
+import { setRallies, findRuns } from '../utils/momentum';
 import { describeManualScore } from '../utils/teamLabels';
 import EffValue from '../components/ui/EffValue';
 
@@ -118,7 +119,7 @@ function MatchScoreHeader({ currentMatch, t }) {
 }
 
 // ── Summary Cards ─────────────────────────────────────────────────────────────
-function SummaryCards({ teamStats, bestPlayer, momentum, serveEff, serveOutcomes, t }) {
+function SummaryCards({ teamStats, bestPlayer, momentum, serveOutcomes, t }) {
   const fmtScore = s => (s > 0 ? `+${s}` : String(s));
 
   const fmt = (pct, num, den) =>
@@ -136,11 +137,6 @@ function SummaryCards({ teamStats, bestPlayer, momentum, serveEff, serveOutcomes
       value: fmt(serveOutcomes.hold.pct, serveOutcomes.hold.won, serveOutcomes.hold.total),
       sub: t('holdPctHint'),
       color: 'text-sky-400',
-    },
-    {
-      label: t('gainPointAfterServe'),
-      value: fmt(serveEff.pct, serveEff.wins, serveEff.total),
-      color: 'text-blue-400',
     },
     {
       label: t('teamAttackPctLabel'),
@@ -396,62 +392,119 @@ function AttackDistributionChart({ playerAdvancedList, t }) {
 }
 
 // ── Score Timeline ────────────────────────────────────────────────────────────
-function ScoreTimelineChart({ sets, setIndexOffset = 0, homeTeamName, opponentName, momentumShifts, t }) {
-  const perSetData = useMemo(() => buildScoreTimeline(sets, setIndexOffset), [sets, setIndexOffset]);
-  if (!perSetData.length) return null;
+// Lines = running score; shaded bands = runs of 3+ (green ours, red theirs); dot = set end.
+// Tapping anywhere shows the rally, and — inside a band — the run and who was on court.
+const TIMELINE_Y_AXIS_W = 32;
+const TIMELINE_MARGIN = { left: 0, right: 16, top: 16, bottom: 8 };
+
+function ScoreTimelineChart({ sets, setIndexOffset = 0, homeTeamName, opponentName, players, t }) {
+  const [picked, setPicked] = useState(null);   // { setNum, n } — tapped rally
+  const playerName = useMemo(() => Object.fromEntries(players.map(p => [p.id, `#${p.number} ${p.name}`])), [players]);
+  const perSet = useMemo(() => sets.map((set, idx) => {
+    const rallies = setRallies(set);
+    return { setNum: setIndexOffset + idx + 1, rallies, runs: findRuns(rallies) };
+  }).filter(s => s.rallies.length > 0), [sets, setIndexOffset]);
+  if (!perSet.length) return null;
+
+  const teamName = team => (team === 'home' ? homeTeamName : opponentName);
+  // each name isolated so Hebrew / English names keep their own reading order
+  const lineupText = ids => (ids
+    ? ids.map((id, i) => <span key={id}>{i > 0 && ', '}<bdi>{playerName[id] ?? '?'}</bdi></span>)
+    : t('noLineupData'));
 
   return (
     <Card>
       <SectionHeader title={t('scoreTimeline')} />
-      {perSetData.map(({ setNum, data }, idx) => {
-        const setShifts = (momentumShifts || []).filter(s => s.setIdx === idx);
+      {perSet.map(({ setNum, rallies, runs }, idx) => {
+        const data = rallies.map(r => ({ rally: r.n, home: r.after.home, opponent: r.after.opp }));
+        const maxScore = Math.max(...data.map(d => Math.max(d.home, d.opponent)));
+        const last = data.length - 1;
+        const setEndDot = color => function SetEndDot({ cx, cy, index }) {
+          return index === last
+            ? <circle cx={cx} cy={cy} r={5} fill={color} stroke="#0f172a" strokeWidth={2} />
+            : <g />;
+        };
+        // Rally details: who scored, and — inside a run — the run, its score range and the lineup
+        const details = n => {
+          const r = rallies[n - 1];
+          if (!r) return null;
+          const run = runs.find(x => n >= x.start && n <= x.end);
+          return (
+            <>
+              <div className="font-semibold">{t('rallyLabel')} {r.n} · <bdi dir="ltr">{r.after.home}–{r.after.opp}</bdi></div>
+              <div className={r.winner === 'home' ? 'text-green-300' : 'text-red-300'}>{t('pointTo', { team: teamName(r.winner) })}</div>
+              {run && (
+                <>
+                  <div className="pt-1 font-semibold"><bdi>{t('runOf', { team: teamName(run.team), n: run.length })}</bdi></div>
+                  <div><bdi dir="ltr">{run.from.home}-{run.from.opp} → {run.to.home}-{run.to.opp}</bdi></div>
+                </>
+              )}
+              <div className="text-slate-400 text-[11px]">{t('onCourt')}: {lineupText((run ?? r).lineup)}</div>
+            </>
+          );
+        };
+        // Tap → rally number from the x position (plot area = width minus y-axis and margins)
+        const onTap = e => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const plotLeft = TIMELINE_Y_AXIS_W + TIMELINE_MARGIN.left;
+          const plotW = rect.width - plotLeft - TIMELINE_MARGIN.right;
+          const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - plotLeft) / plotW));
+          const n = Math.round(1 + frac * (Math.max(2, data.length) - 1));
+          setPicked(p => (p?.setNum === setNum && p.n === n ? null : { setNum, n }));
+        };
+        const pickedN = picked?.setNum === setNum ? picked.n : null;
         return (
           <div key={setNum}>
-            {perSetData.length > 1 && (
+            {perSet.length > 1 && (
               <div className="px-4 pt-3 pb-0 text-slate-400 text-xs font-bold uppercase tracking-wider">
                 {t('setLabel')} {setNum}
               </div>
             )}
-            {setShifts.length > 0 && (
-              <div className="px-4 pt-1 pb-0 flex gap-2 flex-wrap">
-                {setShifts.map((s, si) => (
-                  <span key={si} className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                    s.team === 'home' ? 'bg-green-900/40 text-green-300' : 'bg-red-900/40 text-red-300'
-                  }`}>
-                    {s.team === 'home' ? homeTeamName : opponentName}: {s.count}×
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="p-3">
-              <ResponsiveContainer width="100%" height={170}>
-                <LineChart data={data} margin={{ left: 0, right: 16, top: 8, bottom: 4 }}>
+            <div className="px-3 pt-2 relative" dir="ltr">
+              <ResponsiveContainer width="100%" height={190}>
+                <LineChart data={data} margin={TIMELINE_MARGIN}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                  <XAxis dataKey="rally" tick={{ fill: '#94a3b8', fontSize: 10 }} label={{ value: t('rallyLabel'), position: 'insideBottom', offset: -2, fill: '#64748b', fontSize: 10 }} />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={v => `${t('rallyLabel')} ${v}`} />
-                  <Legend wrapperStyle={{ fontSize: 11, color: '#94a3b8' }} />
-                  {setShifts.map((s, si) => (
-                    <ReferenceLine
-                      key={si}
-                      x={s.rally}
-                      stroke={s.team === 'home' ? '#22c55e' : '#ef4444'}
-                      strokeDasharray="3 3"
-                      strokeWidth={1.5}
-                      label={{ value: `${s.count}×`, position: 'top', fill: s.team === 'home' ? '#22c55e' : '#ef4444', fontSize: 9 }}
-                    />
+                  <XAxis dataKey="rally" type="number" domain={[1, Math.max(2, data.length)]} allowDecimals={false}
+                    tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} allowDecimals={false} domain={[0, maxScore + 2]} width={TIMELINE_Y_AXIS_W} />
+                  {runs.map((run, i) => (
+                    <ReferenceArea key={i} x1={run.start - 0.5} x2={run.end + 0.5} ifOverflow="hidden"
+                      fill={run.team === 'home' ? '#22c55e' : '#ef4444'} fillOpacity={0.16} stroke="none" />
                   ))}
-                  <Line type="monotone" dataKey="home" stroke="#3b82f6" dot={false} strokeWidth={2} name={homeTeamName} />
-                  <Line type="monotone" dataKey="opponent" stroke="#ef4444" dot={false} strokeWidth={2} name={opponentName} />
+                  {pickedN && <ReferenceLine x={pickedN} stroke="#e2e8f0" strokeDasharray="4 3" />}
+                  <Line type="monotone" dataKey="home" stroke="#3b82f6" strokeWidth={2} name={homeTeamName}
+                    dot={setEndDot('#3b82f6')} activeDot={{ r: 4 }} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="opponent" stroke="#ef4444" strokeWidth={2} name={opponentName}
+                    dot={setEndDot('#ef4444')} activeDot={{ r: 4 }} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
+              {/* transparent tap layer over the chart: tap (or click) a rally for its details below */}
+              <div
+                className="absolute inset-0 mx-3 mt-2 cursor-pointer"
+                data-timeline-tap={setNum}
+                onClick={onTap}
+                role="button"
+                aria-label={t('timelineTapHint')}
+              />
             </div>
-            {perSetData.length > 1 && setNum < perSetData[perSetData.length - 1].setNum && (
-              <div className="border-t border-slate-700/50 mx-4" />
+            {pickedN && (
+              <div className="mx-4 mt-1 rounded-lg bg-slate-900/70 border border-slate-700 px-3 py-2 text-xs text-slate-200 space-y-0.5" data-timeline-details>
+                {details(pickedN)}
+              </div>
             )}
+            {idx < perSet.length - 1 && <div className="border-t border-slate-700/50 mx-4 mt-2" />}
           </div>
         );
       })}
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 border-t border-slate-700/50 text-[11px] text-slate-300">
+        <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded bg-blue-500" />{homeTeamName}</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded bg-red-500" />{opponentName}</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded-sm bg-green-500/30 border border-green-600/50" />{t('legendOurRun')}</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded-sm bg-red-500/30 border border-red-600/50" />{t('legendTheirRun')}</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-300" />{t('legendSetEnd')}</span>
+        <span className="text-slate-500">{t('timelineTapHint')}</span>
+      </div>
     </Card>
   );
 }
@@ -1169,10 +1222,8 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
   const teamStats       = useMemo(() => calcAdvancedTeamStats(players, filteredEvents), [players, filteredEvents]);
   const momentum        = useMemo(() => calcMomentum(filteredEvents), [filteredEvents]);
-  const serveEff        = useMemo(() => calcServeEfficiency(filteredSets), [filteredSets]);
   const serveOutcomes   = useMemo(() => calcServeOutcomes(filteredSets), [filteredSets]);
   const teamClutch      = useMemo(() => calcTeamClutch(filteredSets), [filteredSets]);
-  const momentumShifts  = useMemo(() => detectMomentumShifts(filteredSets), [filteredSets]);
 
   const clutchMap = useMemo(() => {
     const m = {};
@@ -1249,7 +1300,6 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
         teamStats={teamStats}
         bestPlayer={bestPlayer}
         momentum={momentum}
-        serveEff={serveEff}
         serveOutcomes={serveOutcomes}
         t={t}
       />
@@ -1281,7 +1331,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
         setIndexOffset={selectedSetIdx ?? 0}
         homeTeamName={currentMatch.homeTeam.name}
         opponentName={currentMatch.opponentTeam.name}
-        momentumShifts={momentumShifts}
+        players={players}
         t={t}
       />
 

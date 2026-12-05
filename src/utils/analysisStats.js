@@ -238,20 +238,6 @@ export function calcEventDistribution(allEvents) {
     .map(([name, value]) => ({ name, value }));
 }
 
-// Rallies won on our serve, manual points included (same rule as Hold %)
-export function calcServeEfficiency(sets) {
-  let wins = 0, total = 0;
-  sets.forEach(set => {
-    let serving = set.startServingTeam || 'home';
-    (set.events || []).forEach(ev => {
-      const winner = rallyWinner(ev);
-      if (!winner) return;
-      if ((ev.servingTeam || serving) === 'home') { total++; if (winner === 'home') wins++; }
-      serving = winner;
-    });
-  });
-  return { wins, total, pct: total > 0 ? Math.round(wins / total * 100) : null };
-}
 
 // Team rallies won / lost at clutch scores (18+, or 15–15 and within 2), manual points included
 export function calcTeamClutch(sets) {
