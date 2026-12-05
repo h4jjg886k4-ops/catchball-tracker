@@ -14,7 +14,7 @@ import {
   buildScoreTimeline, fetchAIInsights,
   calcServeEfficiency, detectMomentumShifts,
   calcFrontRowCombos, calcBlockingZoneStats,
-  rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors,
+  rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors, calcTeamClutch,
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS } from '../utils/constants';
@@ -493,7 +493,7 @@ function MomentumSection({ momentum, homeTeamName, t }) {
 }
 
 // ── Clutch Analysis ───────────────────────────────────────────────────────────
-function ClutchSection({ playerAdvancedList, clutchMap, players, t }) {
+function ClutchSection({ playerAdvancedList, clutchMap, teamClutch, t }) {
   const hasClutch = playerAdvancedList.some(({ player }) => {
     const c = clutchMap[player.id];
     return c && c.clutchTotal > 0;
@@ -509,6 +509,11 @@ function ClutchSection({ playerAdvancedList, clutchMap, players, t }) {
   return (
     <Card>
       <SectionHeader title={t('clutchPerformance')} />
+      {teamClutch.total > 0 && (
+        <div className="px-4 py-2 border-b border-slate-700/60 text-xs text-slate-300">
+          {t('teamClutchLine', { won: teamClutch.won, lost: teamClutch.lost })}
+        </div>
+      )}
       {!hasClutch ? (
         <div className="p-4 text-slate-500 text-sm text-center">{t('noClutch')}</div>
       ) : (
@@ -1153,6 +1158,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
   const momentum        = useMemo(() => calcMomentum(filteredEvents), [filteredEvents]);
   const serveEff        = useMemo(() => calcServeEfficiency(filteredSets), [filteredSets]);
   const serveOutcomes   = useMemo(() => calcServeOutcomes(filteredSets), [filteredSets]);
+  const teamClutch      = useMemo(() => calcTeamClutch(filteredSets), [filteredSets]);
   const momentumShifts  = useMemo(() => detectMomentumShifts(filteredSets), [filteredSets]);
 
   const clutchMap = useMemo(() => {
@@ -1272,7 +1278,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       <ClutchSection
         playerAdvancedList={playerAdvancedList}
         clutchMap={clutchMap}
-        players={players}
+        teamClutch={teamClutch}
         t={t}
       />
 

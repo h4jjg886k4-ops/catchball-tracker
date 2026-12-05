@@ -1,4 +1,4 @@
-import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
+import { EVENT_TYPES as T, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS, rallyWinner } from './constants';
 import { boardErrorTags } from './courtAnnotations';
 import { attackEfficiency as calcAttackEff } from './analysisStats';
 
@@ -127,19 +127,9 @@ export function calcTeamStats(sets) {
 
   const allEvents = sets.flatMap(s => s.events || []);
 
-  let serveEffWins = 0, serveEffTotal = 0;
-  sets.forEach(set => {
-    let servingTeam = set.startServingTeam || 'home';
-    (set.events || []).forEach(event => {
-      if (HOME_SCORE_EVENTS.has(event.type)) {
-        if (servingTeam === 'home') { serveEffWins++; serveEffTotal++; }
-        servingTeam = 'home';
-      } else if (OPPONENT_SCORE_EVENTS.has(event.type)) {
-        if (servingTeam === 'home') serveEffTotal++;
-        servingTeam = 'opponent';
-      }
-    });
-  });
+  // Serve Eff. = rallies won on our serve (same as Hold %), manual points included
+  const { hold } = calcServeOutcomes(sets);
+  const serveEffWins = hold.won, serveEffTotal = hold.total;
 
   const allAttackWin  = allEvents.filter(e => ATTACK_WIN_TYPES.has(e.type)).length;
   const allAttackErr  = allEvents.filter(e => ATTACK_ERR_TYPES.has(e.type)).length;
@@ -173,13 +163,6 @@ export function calcTeamStats(sets) {
 // Front row = P4, P3, P2 (rotation indices 3, 2, 1), listed left → right as on court.
 const FRONT_ROW_IDX = [3, 2, 1];
 
-// Which team won the rally an event ended, or null if the rally continues
-function rallyWinner(event) {
-  if (HOME_SCORE_EVENTS.has(event.type)) return 'home';
-  if (OPPONENT_SCORE_EVENTS.has(event.type)) return 'opponent';
-  if (event.type === 'manual_score') return event.scoringTeam ?? null;
-  return null;
-}
 
 // One row per distinct front-row trio (exact P2/P3/P4 lineup from each event's
 // rotationSnapshot) — a substitution produces a new trio, so before/after are never merged.
@@ -236,9 +219,9 @@ export function calcSetStats(set) {
   return {
     homeScore: set.homeScore,
     opponentScore: set.opponentScore,
-    homePoints:   events.filter(e => HOME_SCORE_EVENTS.has(e.type)).length,
-    oppPoints:    events.filter(e => OPPONENT_SCORE_EVENTS.has(e.type)).length,
-    totalRallies: events.length,
+    homePoints:   events.filter(e => rallyWinner(e) === 'home').length,
+    oppPoints:    events.filter(e => rallyWinner(e) === 'opponent').length,
+    totalRallies: events.filter(e => rallyWinner(e)).length,
     aces:         events.filter(e => e.type === T.ACE).length,
     blocks:       events.filter(e => e.type === T.BLOCK).length,
     attackKills:  events.filter(e => ATTACK_WIN_TYPES.has(e.type)).length,

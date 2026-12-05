@@ -409,6 +409,7 @@ export const translations = {
   matchAnalysis:        { en: 'Match Analysis',       he: 'ניתוח משחק' },
   attackEfficiency:     { en: 'Attack Efficiency',    he: 'יעילות התקפה' },
   clutchPerformance:    { en: 'Clutch Performance',   he: 'ביצועי לחץ' },
+  teamClutchLine:       { en: 'Team at clutch scores (18+, or 15–15 within 2): won {won}, lost {lost} rallies (manual points included)', he: 'הקבוצה בנקודות לחץ (18+, או 15–15 בהפרש 2): ניצחה ב-{won}, הפסידה ב-{lost} ראליות (כולל ניקוד ידני)' },
   momentumLabel:        { en: 'Momentum',             he: 'מומנטום' },
   aiInsights:           { en: 'AI Insights',          he: 'תובנות AI' },
   mvp:                  { en: 'MVP',                  he: 'שחקנית מצטיינת' },

@@ -1,4 +1,4 @@
-import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
+import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS, rallyWinner } from './constants';
 import { normalizeDrawing } from './courtOrientation';
 import { countExcellentDefences, boardErrorTags } from './courtAnnotations';
 
@@ -116,7 +116,7 @@ export function calcAdvancedTeamStats(players, allEvents) {
 }
 
 export function calcMomentum(allEvents) {
-  const scoring = allEvents.filter(e => HOME_SCORE_EVENTS.has(e.type) || OPPONENT_SCORE_EVENTS.has(e.type));
+  const scoring = allEvents.filter(e => rallyWinner(e));
   if (!scoring.length) return null;
 
   let curHomeRun = 0, curOppRun = 0;
@@ -126,7 +126,7 @@ export function calcMomentum(allEvents) {
   let curHomeRunStart = null, curOppRunStart = null;
 
   for (const ev of scoring) {
-    if (HOME_SCORE_EVENTS.has(ev.type)) {
+    if (rallyWinner(ev) === 'home') {
       if (curHomeRun === 0) curHomeRunStart = { home: ev.homeScore - 1, opp: ev.opponentScore };
       curHomeRun++;
       const end = { home: ev.homeScore, opp: ev.opponentScore };
@@ -205,7 +205,7 @@ export function buildScoreTimeline(sets, setIndexOffset = 0) {
   return sets.map((set, idx) => {
     const points = [];
     for (const ev of (set.events || [])) {
-      if (HOME_SCORE_EVENTS.has(ev.type) || OPPONENT_SCORE_EVENTS.has(ev.type)) {
+      if (rallyWinner(ev)) {
         points.push({ rally: points.length + 1, home: ev.homeScore, opponent: ev.opponentScore });
       }
     }
@@ -238,21 +238,35 @@ export function calcEventDistribution(allEvents) {
     .map(([name, value]) => ({ name, value }));
 }
 
+// Rallies won on our serve, manual points included (same rule as Hold %)
 export function calcServeEfficiency(sets) {
   let wins = 0, total = 0;
   sets.forEach(set => {
     let serving = set.startServingTeam || 'home';
     (set.events || []).forEach(ev => {
-      if (HOME_SCORE_EVENTS.has(ev.type)) {
-        if (serving === 'home') { wins++; total++; }
-        serving = 'home';
-      } else if (OPPONENT_SCORE_EVENTS.has(ev.type)) {
-        if (serving === 'home') total++;
-        serving = 'opponent';
-      }
+      const winner = rallyWinner(ev);
+      if (!winner) return;
+      if ((ev.servingTeam || serving) === 'home') { total++; if (winner === 'home') wins++; }
+      serving = winner;
     });
   });
   return { wins, total, pct: total > 0 ? Math.round(wins / total * 100) : null };
+}
+
+// Team rallies won / lost at clutch scores (18+, or 15–15 and within 2), manual points included
+export function calcTeamClutch(sets) {
+  let won = 0, lost = 0;
+  for (const set of sets) {
+    for (const ev of set.events || []) {
+      const winner = rallyWinner(ev);
+      if (!winner) continue;
+      const home = ev.homeScore - (winner === 'home' ? 1 : 0);
+      const opp  = ev.opponentScore - (winner === 'opponent' ? 1 : 0);
+      if (!isClutchScore(home, opp)) continue;
+      if (winner === 'home') won++; else lost++;
+    }
+  }
+  return { won, lost, total: won + lost };
 }
 
 // Positive / negative halves of the weighted contribution score
@@ -291,9 +305,7 @@ export function pickBestPlayer(ranked) {
 export function detectMomentumShifts(sets, minRun = 3) {
   const result = [];
   sets.forEach((set, setIdx) => {
-    const events = (set.events || []).filter(e =>
-      HOME_SCORE_EVENTS.has(e.type) || OPPONENT_SCORE_EVENTS.has(e.type)
-    );
+    const events = (set.events || []).filter(e => rallyWinner(e));
     let curTeam = null, runStart = 0, runCount = 0, runStartEv = null, rally = 0;
 
     const flush = () => {
@@ -304,7 +316,7 @@ export function detectMomentumShifts(sets, minRun = 3) {
 
     events.forEach(ev => {
       rally++;
-      const team = HOME_SCORE_EVENTS.has(ev.type) ? 'home' : 'opponent';
+      const team = rallyWinner(ev);
       if (team === curTeam) {
         runCount++;
       } else {

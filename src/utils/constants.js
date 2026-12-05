@@ -89,6 +89,16 @@ export const PLAYER_POINT_EVENTS = new Set([
   T.BLOCK,
 ]);
 
+// Which team won the rally an event ended ('home' | 'opponent'), or null if the
+// rally goes on. Manual +1 points count like any other point. Every rally-based
+// stat (momentum, timeline, serve, set totals, rotation, clutch) uses this.
+export function rallyWinner(event) {
+  if (HOME_SCORE_EVENTS.has(event.type)) return 'home';
+  if (OPPONENT_SCORE_EVENTS.has(event.type)) return 'opponent';
+  if (event.type === 'manual_score') return event.scoringTeam ?? null;
+  return null;
+}
+
 // Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended)
 export const COURT_DRAW_EVENTS = new Set([
   T.DEFENSE_ERROR,
