@@ -344,6 +344,7 @@ export const translations = {
   annotateDragHint:    { en: 'Drag players to where they stood · drag 🏐 to where the ball landed · draw the attack', he: 'גרור שחקנים למיקומם · גרור את 🏐 למקום נחיתת הכדור · צייר את ההתקפה' },
   ballMarkerHint:      { en: 'Drag to where the ball landed or went out', he: 'גרור למקום שבו הכדור נחת או יצא' },
   markErrorsFor:       { en: 'Tag an error or an excellent defence', he: 'סמן שגיאה או הגנה מצוינת' },
+  fromBoardTag:        { en: '+1 board tag',  he: 'סימון בלוח +1' },
   excellentDefence:    { en: 'Excellent defence',    he: 'הגנה מצוינת' },
   excellentDefShort:   { en: '✓ DEF',                he: '✓ הגנה' },
   whereWasDefence:     { en: 'Where was the defence made?', he: 'איפה בוצעה ההגנה?' },

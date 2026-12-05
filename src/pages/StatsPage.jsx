@@ -37,7 +37,7 @@ function SetCard({ set, setNum, players, t }) {
 
   // Same contribution ranking as everywhere else; only players active in this set
   const topPlayers = rankByContribution(players.map(p => ({ player: p, stats: calcAdvancedPlayerStats(p.id, setEvents, [set]) })))
-    .map(({ player }) => ({ player, stats: calcPlayerStats(player.id, setEvents) }))
+    .map(({ player }) => ({ player, stats: calcPlayerStats(player.id, setEvents, [set]) }))
     .filter(({ stats }) => stats.totalEvents > 0)
     .slice(0, 4);
 

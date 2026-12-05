@@ -1,4 +1,5 @@
 import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
+import { boardErrorTags } from './courtAnnotations';
 import { attackEfficiency as calcAttackEff } from './analysisStats';
 
 const ATTACK_WIN_TYPES  = new Set([T.ATTACK_WIN_2ND, T.ATTACK_WIN_3RD]);
@@ -9,7 +10,8 @@ const SERVE_TYPES       = new Set([T.ACE, T.SERVE_IN, T.SERVE_ERROR]);
 const DEFENSE_TYPES     = new Set([T.DEFENSE_SUCCESS, T.DEFENSE_ERROR]);
 const SET_TYPES         = new Set([T.SET_SUCCESS, T.SET_ERROR]);
 
-export function calcPlayerStats(playerId, events) {
+// `sets` (optional) adds error tags from +1 board drawings
+export function calcPlayerStats(playerId, events, sets = null) {
   const ev = events.filter(e => e.playerId === playerId);
 
   const attackWin    = ev.filter(e => ATTACK_WIN_TYPES.has(e.type));
@@ -65,7 +67,8 @@ export function calcPlayerStats(playerId, events) {
 
   // One definition of points and errors (constants.js) — cards, tables and exports agree
   const points = ev.filter(e => PLAYER_POINT_EVENTS.has(e.type)).length;
-  const errors = ev.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length;
+  const boardErrors = sets ? boardErrorTags(sets, playerId).length : 0;
+  const errors = ev.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length + boardErrors;
 
   // Card display stats (live match player grid)
   const cardPoints   = points;
@@ -75,6 +78,7 @@ export function calcPlayerStats(playerId, events) {
   return {
     playerId,
     totalEvents: ev.length,
+    boardErrors,
     // Summary
     points,
     errors,
@@ -239,7 +243,7 @@ export function calcSetStats(set) {
     blocks:       events.filter(e => e.type === T.BLOCK).length,
     attackKills:  events.filter(e => ATTACK_WIN_TYPES.has(e.type)).length,
     attackErrors: events.filter(e => ATTACK_ERR_TYPES.has(e.type)).length,
-    errors:       events.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length,
+    errors:       events.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length + boardErrorTags([set]).length,
     points:       events.filter(e => PLAYER_POINT_EVENTS.has(e.type)).length,
     serveErrors:  events.filter(e => e.type === T.SERVE_ERROR).length,
     opponentErrors: events.filter(e => e.type === T.OPPONENT_ERROR).length,

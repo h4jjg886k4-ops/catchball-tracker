@@ -325,7 +325,7 @@ export default function LiveMatchPage() {
       const player     = playerAt(pos);
       const isServer   = pos === 1;
       const isSelected = !!(player && selectedPlayerId === player.id);
-      const stats      = player ? calcPlayerStats(player.id, allEvents) : null;
+      const stats      = player ? calcPlayerStats(player.id, allEvents, [currentSet]) : null;
 
       return (
         <button

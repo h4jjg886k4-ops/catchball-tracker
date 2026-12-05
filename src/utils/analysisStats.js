@@ -1,6 +1,6 @@
 import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
 import { normalizeDrawing } from './courtOrientation';
-import { countExcellentDefences } from './courtAnnotations';
+import { countExcellentDefences, boardErrorTags } from './courtAnnotations';
 
 const ATTACK_ERR_TYPES = new Set([T.ATTACK_OUT, T.ATTACK_STEPS, T.ATTACK_BLOCKED]);
 // The app-wide definitions (constants.js), kept under their old local names
@@ -69,7 +69,8 @@ export function calcAdvancedPlayerStats(playerId, events, sets = null) {
   const totalActions         = ev.filter(e => !e.isSubstitution).length;
 
   const totalPoints   = ev.filter(e => POINT_TYPES.has(e.type)).length;
-  const totalMistakes = ev.filter(e => ERROR_TYPES.has(e.type)).length;
+  const boardErrors   = sets ? boardErrorTags(sets, playerId).length : 0;
+  const totalMistakes = ev.filter(e => ERROR_TYPES.has(e.type)).length + boardErrors;
 
   return {
     playerId,
@@ -86,6 +87,7 @@ export function calcAdvancedPlayerStats(playerId, events, sets = null) {
     defenseError, setError, blockMistake, blockError, defenceLocationError, attackNetTouch,
     defenseSuccess, serveIn, totalActions,
     excellentDefences: sets ? countExcellentDefences(playerId, sets) : 0,
+    boardErrors,
   };
 }
 
@@ -145,8 +147,17 @@ export function calcMomentum(allEvents) {
   return { maxHomeRun, maxOppRun, maxLead, maxLeadScore };
 }
 
-export function calcClutchStats(playerId, allEvents) {
+// Score-before for each board error tag of this player (tags without a known rally are skipped)
+function tagScores(playerId, sets) {
+  return sets ? boardErrorTags(sets, playerId).filter(tg => tg.scoreBefore).map(tg => tg.scoreBefore) : [];
+}
+
+const isClutchScore = (home, opp) =>
+  Math.max(home, opp) >= 18 || (home >= 15 && opp >= 15 && Math.abs(home - opp) <= 2);
+
+export function calcClutchStats(playerId, allEvents, sets = null) {
   let clutchPoints = 0, clutchErrors = 0;
+  for (const sc of tagScores(playerId, sets)) if (isClutchScore(sc.home, sc.opp)) clutchErrors++;
 
   for (const ev of allEvents) {
     if (ev.playerId !== playerId) continue;
@@ -170,8 +181,11 @@ export function calcClutchStats(playerId, allEvents) {
   };
 }
 
-export function calcErrorByGameState(playerId, allEvents) {
+export function calcErrorByGameState(playerId, allEvents, sets = null) {
   let leading = 0, tied = 0, trailing = 0;
+  for (const sc of tagScores(playerId, sets)) {
+    if (sc.home > sc.opp) leading++; else if (sc.home === sc.opp) tied++; else trailing++;
+  }
 
   for (const ev of allEvents) {
     if (ev.playerId !== playerId || !ERROR_TYPES.has(ev.type)) continue;
@@ -448,6 +462,18 @@ export function listPlayerErrors(playerId, sets, setNumbers) {
         home: ev.homeScore ?? null,
         opp: ev.opponentScore != null ? ev.opponentScore - (lostPoint ? 1 : 0) : null,
       });
+    });
+  });
+  boardErrorTags(sets, playerId).forEach(tg => {
+    list.push({
+      id: `tag-${tg.eventId ?? tg.timestamp}-${tg.type}`,
+      setNumber: setNumbers?.[tg.setIndex] ?? tg.setIndex + 1,
+      timestamp: tg.timestamp,
+      type: tg.type,
+      ballNumber: null,
+      home: tg.scoreBefore?.home ?? null,
+      opp: tg.scoreBefore?.opp ?? null,
+      fromBoard: true,
     });
   });
   return list.sort((a, b) => a.setNumber - b.setNumber || a.timestamp - b.timestamp);

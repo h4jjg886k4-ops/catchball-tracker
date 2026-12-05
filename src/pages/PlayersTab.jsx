@@ -310,6 +310,7 @@ export default function PlayersTab({ players, events, sets, setNumbers, t }) {
                                 <span className="text-red-300">
                                   {EVENT_TYPE_I18N_KEY[e.type] ? t(EVENT_TYPE_I18N_KEY[e.type]) : e.type}
                                   {ballLabel(e.ballNumber) && <span className="text-slate-500"> ({ballLabel(e.ballNumber)})</span>}
+                                  {e.fromBoard && <span className="text-slate-500"> · {t('fromBoardTag')}</span>}
                                 </span>
                               </li>
                             ))}

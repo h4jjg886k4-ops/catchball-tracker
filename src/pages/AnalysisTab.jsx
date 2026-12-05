@@ -18,7 +18,7 @@ import {
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS } from '../utils/constants';
-import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag } from '../utils/courtAnnotations';
+import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { describeManualScore } from '../utils/teamLabels';
 import EffValue from '../components/ui/EffValue';
@@ -874,12 +874,13 @@ function TeamStatistics({ teamStats, t }) {
 }
 
 // ── Error Breakdown Chart ─────────────────────────────────────────────────────
-function ErrorBreakdownChart({ allEvents, t }) {
+function ErrorBreakdownChart({ allEvents, sets, t }) {
   const data = useMemo(() => {
+    const tags = boardErrorTags(sets);
     const counts = ERROR_TYPE_DEFS.map(def => ({
       ...def,
       label: t(def.labelKey),
-      count: allEvents.filter(e => e.type === def.type).length,
+      count: allEvents.filter(e => e.type === def.type).length + tags.filter(tg => tg.type === def.type).length,
     }));
     const total = counts.reduce((s, d) => s + d.count, 0);
     return counts
@@ -890,7 +891,7 @@ function ErrorBreakdownChart({ allEvents, t }) {
       }))
       .filter(d => d.count > 0)
       .sort((a, b) => b.count - a.count);
-  }, [allEvents, t]);
+  }, [allEvents, sets, t]);
 
   if (!data.length) return null;
 
@@ -1156,15 +1157,15 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
   const clutchMap = useMemo(() => {
     const m = {};
-    players.forEach(p => { m[p.id] = calcClutchStats(p.id, filteredEvents); });
+    players.forEach(p => { m[p.id] = calcClutchStats(p.id, filteredEvents, filteredSets); });
     return m;
-  }, [players, filteredEvents]);
+  }, [players, filteredEvents, filteredSets]);
 
   const errorStateMap = useMemo(() => {
     const m = {};
-    players.forEach(p => { m[p.id] = calcErrorByGameState(p.id, filteredEvents); });
+    players.forEach(p => { m[p.id] = calcErrorByGameState(p.id, filteredEvents, filteredSets); });
     return m;
-  }, [players, filteredEvents]);
+  }, [players, filteredEvents, filteredSets]);
 
   const frontRowCombos  = useMemo(() => calcFrontRowCombos(players, filteredEvents), [players, filteredEvents]);
   const blockingZoneStats = useMemo(() => calcBlockingZoneStats(filteredSets, players), [filteredSets, players]);
@@ -1292,7 +1293,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       <TeamStatistics teamStats={teamStats} t={t} />
 
       {/* 13. Error Breakdown */}
-      <ErrorBreakdownChart allEvents={filteredEvents} t={t} />
+      <ErrorBreakdownChart allEvents={filteredEvents} sets={filteredSets} t={t} />
 
       {/* 13b. Opponent errors */}
       <OpponentErrorsSection allEvents={filteredEvents} opponentName={currentMatch.opponentTeam.name} t={t} />

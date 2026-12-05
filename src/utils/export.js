@@ -29,7 +29,7 @@ export async function exportToExcel(match) {
   const statsRows = [
     ['Player', '#', 'Position', 'Points', 'Kills(2nd)', 'Kills(3rd)', 'Att Eff', 'Aces', 'Serve%', 'Def%', 'Blocks', 'Digs', 'Set%', 'Out', 'Blocked', 'Errors'],
     ...players.map(p => {
-      const s = calcPlayerStats(p.id, allEvents);
+      const s = calcPlayerStats(p.id, allEvents, match.sets);
       return [
         p.name, p.number, p.position,
         s.points, s.attackKills2nd, s.attackKills3rd,
@@ -120,7 +120,7 @@ export async function exportToPDF(match) {
   const allEvents = match.sets.flatMap(s => s.events || []);
   const players = match.homeTeam.players;
   const statsRows = players.map(p => {
-    const s = calcPlayerStats(p.id, allEvents);
+    const s = calcPlayerStats(p.id, allEvents, match.sets);
     return [
       `${p.name} (#${p.number})`,
       p.position || '-',

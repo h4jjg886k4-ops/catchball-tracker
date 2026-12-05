@@ -1,6 +1,6 @@
 // Player annotations on the manual "+1 opponent" court popup.
 // Errors tagged here live only on the drawing — they never create events or change the score.
-import { EVENT_TYPES as T } from './constants';
+import { EVENT_TYPES as T, OPPONENT_SCORE_EVENTS } from './constants';
 import { mirrorPoint } from './courtOrientation';
 
 export const PLAYER_ERROR_TYPES = [
@@ -82,6 +82,36 @@ export function countExcellentDefences(playerId, sets) {
     }
   }
   return n;
+}
+
+// Error tags from +1 board drawings that count as player errors (−1 each).
+// A tag is linked to its rally by the drawing's eventId only. It is skipped when
+// that rally's cause is already the same player with the same error type, so
+// one mistake is never counted twice. Each record carries the score before the
+// rally (for clutch / game-state stats) when the rally is known.
+export function boardErrorTags(sets, playerId = null) {
+  const out = [];
+  (sets || []).forEach((set, setIndex) => {
+    for (const d of [...(set.attackDrawings || []), ...(set.blockingDrawings || [])]) {
+      const tags = d.playerErrors || [];
+      if (!tags.length) continue;
+      const ev = d.eventId ? (set.events || []).find(e => e.id === d.eventId) : null;
+      for (const tag of tags) {
+        if (playerId && tag.playerId !== playerId) continue;
+        if (ev && ev.playerId === tag.playerId && ev.type === tag.errorType) continue;
+        const theyScored = ev && (ev.scoringTeam === 'opponent' || OPPONENT_SCORE_EVENTS.has(ev.type));
+        out.push({
+          playerId: tag.playerId,
+          type: tag.errorType,
+          setIndex,
+          eventId: ev?.id ?? null,
+          timestamp: ev?.timestamp ?? d.timestamp ?? 0,
+          scoreBefore: ev ? { home: ev.homeScore, opp: ev.opponentScore - (theyScored ? 1 : 0) } : null,
+        });
+      }
+    }
+  });
+  return out;
 }
 
 // The drawing saved for a given event (manual +1 drawings carry the event's id)
