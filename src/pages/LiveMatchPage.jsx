@@ -420,8 +420,8 @@ export default function LiveMatchPage() {
         <div className="p-3 flex flex-col gap-2">
           <SubHeader color="text-teal-400" label={t('defenceErrSubmenu')} />
           <div className="grid grid-cols-2 gap-2">
-            <BigBtn emoji="🚧" label={t('blockError')}           color="red" onClick={() => recordEvent(T.BLOCK_ERROR)} />
-            <BigBtn emoji="📍" label={t('defenceLocationError')} color="red" onClick={() => recordEvent(T.DEFENCE_LOCATION_ERROR)} />
+            <BigBtn emoji="🚧" label={t('blockError')}           score="-1" color="red" onClick={() => recordEvent(T.BLOCK_ERROR)} />
+            <BigBtn emoji="📍" label={t('defenceLocationError')} score="-1" color="red" onClick={() => recordEvent(T.DEFENCE_LOCATION_ERROR)} />
           </div>
         </div>
       );
