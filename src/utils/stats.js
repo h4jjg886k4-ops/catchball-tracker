@@ -1,4 +1,4 @@
-import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from './constants';
+import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
 import { attackEfficiency as calcAttackEff } from './analysisStats';
 
 const ATTACK_WIN_TYPES  = new Set([T.ATTACK_WIN_2ND, T.ATTACK_WIN_3RD]);
@@ -61,19 +61,16 @@ export function calcPlayerStats(playerId, events) {
     : null;
 
   const blockMistakes          = ev.filter(e => e.type === T.BLOCK_MISTAKE).length;
-  const blockErrors            = ev.filter(e => e.type === T.BLOCK_ERROR).length;
-  const defenceLocationErrors  = ev.filter(e => e.type === T.DEFENCE_LOCATION_ERROR).length;
   const attackNetTouch         = ev.filter(e => e.type === T.ATTACK_NET_TOUCH).length;
 
-  const points = aces + attackKills + blocks +
-    ev.filter(e => e.type === T.OPPONENT_ERROR).length;
-
-  const errors = serveErrors + attackOut + attackSteps + attackBlocked + attackNetTouch + defenseError + setError + blockErrors + defenceLocationErrors;
+  // One definition of points and errors (constants.js) — cards, tables and exports agree
+  const points = ev.filter(e => PLAYER_POINT_EVENTS.has(e.type)).length;
+  const errors = ev.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length;
 
   // Card display stats (live match player grid)
-  const cardPoints   = aces + attackKills + blocks;
+  const cardPoints   = points;
   const cardAttacks  = attackTotal;
-  const cardMistakes = serveErrors + defenseError + setError + blockMistakes + blockErrors + defenceLocationErrors;
+  const cardMistakes = errors;
 
   return {
     playerId,
@@ -114,7 +111,7 @@ export function calcPlayerStats(playerId, events) {
     cardAttacks,
     cardMistakes,
     // Legacy aliases used by StatsPage (map to new equivalents)
-    attackErrors: attackOut + attackSteps + attackBlocked,
+    attackErrors: attackOut + attackSteps + attackBlocked + attackNetTouch,
     receptionPct: defensePct,      // StatsPage still shows this column
     digs: defenseSuccess,
     sets: setSuccess,
@@ -242,6 +239,8 @@ export function calcSetStats(set) {
     blocks:       events.filter(e => e.type === T.BLOCK).length,
     attackKills:  events.filter(e => ATTACK_WIN_TYPES.has(e.type)).length,
     attackErrors: events.filter(e => ATTACK_ERR_TYPES.has(e.type)).length,
+    errors:       events.filter(e => PLAYER_ERROR_EVENTS.has(e.type)).length,
+    points:       events.filter(e => PLAYER_POINT_EVENTS.has(e.type)).length,
     serveErrors:  events.filter(e => e.type === T.SERVE_ERROR).length,
     opponentErrors: events.filter(e => e.type === T.OPPONENT_ERROR).length,
     substitutions: (set.substitutions || []).length,

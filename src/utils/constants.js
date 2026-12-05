@@ -65,6 +65,30 @@ export const OPPONENT_SCORE_EVENTS = new Set([
   T.DEFENCE_LOCATION_ERROR,
 ]);
 
+// ── The single definitions of a player error and a player point ─────────────
+// Every stat, table, card, export and the contribution score counts from these.
+// A player error = a mistake by that player, whether or not it gave the opponent a point.
+export const PLAYER_ERROR_EVENTS = new Set([
+  T.SERVE_ERROR,
+  T.ATTACK_OUT,
+  T.ATTACK_STEPS,
+  T.ATTACK_BLOCKED,
+  T.ATTACK_NET_TOUCH,
+  T.DEFENSE_ERROR,
+  T.SET_ERROR,
+  T.BLOCK_MISTAKE,
+  T.BLOCK_ERROR,
+  T.DEFENCE_LOCATION_ERROR,
+]);
+// A player point = a rally won by that player's own action.
+export const PLAYER_POINT_EVENTS = new Set([
+  T.ACE,
+  T.ATTACK_WIN_2ND,
+  T.ATTACK_WIN_3RD,
+  T.BLOCK,
+  T.OPPONENT_ERROR,
+]);
+
 // Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended)
 export const COURT_DRAW_EVENTS = new Set([
   T.ATTACK_BLOCKED,

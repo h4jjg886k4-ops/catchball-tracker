@@ -1,15 +1,11 @@
-import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS } from './constants';
+import { EVENT_TYPES as T, HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, PLAYER_ERROR_EVENTS, PLAYER_POINT_EVENTS } from './constants';
 import { normalizeDrawing } from './courtOrientation';
 import { countExcellentDefences } from './courtAnnotations';
 
 const ATTACK_ERR_TYPES = new Set([T.ATTACK_OUT, T.ATTACK_STEPS, T.ATTACK_BLOCKED]);
-// Every event type counted as a player mistake (matches totalMistakes below)
-export const ERROR_TYPES = new Set([
-  T.SERVE_ERROR, T.ATTACK_OUT, T.ATTACK_STEPS, T.ATTACK_BLOCKED, T.ATTACK_NET_TOUCH,
-  T.DEFENSE_ERROR, T.SET_ERROR, T.BLOCK_MISTAKE,
-  T.BLOCK_ERROR, T.DEFENCE_LOCATION_ERROR,
-]);
-const POINT_TYPES = new Set([T.ACE, T.ATTACK_WIN_2ND, T.ATTACK_WIN_3RD, T.BLOCK]);
+// The app-wide definitions (constants.js), kept under their old local names
+export const ERROR_TYPES = PLAYER_ERROR_EVENTS;
+const POINT_TYPES = PLAYER_POINT_EVENTS;
 // Attack errors other than being blocked (they hand the opponent the point)
 const ATTACK_FAULT_TYPES = new Set([T.ATTACK_OUT, T.ATTACK_STEPS, T.ATTACK_NET_TOUCH]);
 
@@ -68,13 +64,12 @@ export function calcAdvancedPlayerStats(playerId, events, sets = null) {
   const blockMistake         = ev.filter(e => e.type === T.BLOCK_MISTAKE).length;
   const blockError           = ev.filter(e => e.type === T.BLOCK_ERROR).length;
   const defenceLocationError = ev.filter(e => e.type === T.DEFENCE_LOCATION_ERROR).length;
-  const opponentErrs         = ev.filter(e => e.type === T.OPPONENT_ERROR).length;
   const defenseSuccess       = ev.filter(e => e.type === T.DEFENSE_SUCCESS).length;
   const serveIn              = ev.filter(e => e.type === T.SERVE_IN).length;
   const totalActions         = ev.filter(e => !e.isSubstitution).length;
 
-  const totalPoints   = aces + totalAttackWins + blocks + opponentErrs;
-  const totalMistakes = serveErrors + attackOut + attackSteps + attackBlocked + attackNetTouch + defenseError + setError + blockMistake + blockError + defenceLocationError;
+  const totalPoints   = ev.filter(e => POINT_TYPES.has(e.type)).length;
+  const totalMistakes = ev.filter(e => ERROR_TYPES.has(e.type)).length;
 
   return {
     playerId,
@@ -255,17 +250,8 @@ export function calcContributionParts(stats) {
     stats.blockTouches * 1 +
     (stats.excellentDefences || 0) * 1 +
     (stats.cont2nd + stats.cont3rd) * 0.5;
-  const neg =
-    stats.serveErrors +
-    stats.attackOut +
-    (stats.attackSteps || 0) +
-    stats.attackBlocked +
-    (stats.attackNetTouch || 0) +
-    (stats.defenseError || 0) +
-    (stats.setError || 0) +
-    (stats.blockMistake || 0) +
-    (stats.blockError || 0) +
-    (stats.defenceLocationError || 0);
+  // −1 per player error, using the single error definition
+  const neg = stats.totalMistakes;
   const round = v => Math.round(v * 10) / 10;
   return { pos: round(pos), neg: round(neg) };
 }

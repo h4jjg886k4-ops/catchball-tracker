@@ -67,7 +67,7 @@ function SetCard({ set, setNum, players, t }) {
         <StatBadge value={stats.aces} label={t('acesLabel')} color="green" />
         <StatBadge value={stats.attackKills} label={t('killsLabel')} color="blue" />
         <StatBadge value={stats.blocks} label={t('blocksLabel')} color="yellow" />
-        <StatBadge value={stats.attackErrors + stats.serveErrors} label={t('errorsLabel')} color="red" />
+        <StatBadge value={stats.errors} label={t('errorsLabel')} color="red" />
       </div>
 
       {/* Per-player rows */}

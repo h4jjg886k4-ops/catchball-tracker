@@ -17,7 +17,7 @@ import {
   rankByContribution, pickBestPlayer, formatEff, SMALL_SAMPLE_ATTEMPTS, calcOpponentErrors,
 } from '../utils/analysisStats';
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
-import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS } from '../utils/constants';
+import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYER_ERROR_EVENTS } from '../utils/constants';
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { describeManualScore } from '../utils/teamLabels';
@@ -25,18 +25,12 @@ import EffValue from '../components/ui/EffValue';
 
 const ERROR_RED_RAMP = ['#7f1d1d', '#991b1b', '#b91c1c', '#dc2626', '#ef4444', '#f87171'];
 
-const ERROR_TYPE_DEFS = [
-  { type: 'serve_error',            labelKey: 'serveError',          directPts: true  },
-  { type: 'attack_out',             labelKey: 'attackOut',           directPts: true  },
-  { type: 'attack_steps',           labelKey: 'attackSteps',         directPts: true  },
-  { type: 'attack_blocked',         labelKey: 'attackBlocked',       directPts: true  },
-  { type: 'attack_net_touch',       labelKey: 'attackNetTouch',      directPts: true  },
-  { type: 'defense_error',          labelKey: 'defenseError',        directPts: true  },
-  { type: 'set_error',              labelKey: 'setError',            directPts: true  },
-  { type: 'block_mistake',          labelKey: 'blockMistake',        directPts: false },
-  { type: 'block_error',            labelKey: 'blockError',          directPts: false },
-  { type: 'defence_location_error', labelKey: 'defenceLocationError',directPts: false },
-];
+// Error chart rows = the app-wide error definition; * marks errors that don't give the opponent a point
+const ERROR_TYPE_DEFS = [...PLAYER_ERROR_EVENTS].map(type => ({
+  type,
+  labelKey: EVENT_TYPE_I18N_KEY[type],
+  directPts: OPPONENT_SCORE_EVENTS.has(type),
+}));
 
 const TOOLTIP_STYLE = {
   background: '#1e293b',

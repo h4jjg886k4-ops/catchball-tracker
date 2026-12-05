@@ -30,9 +30,8 @@ You are a QA engineer reviewing code changes to **CatchCoach** — a React + Vit
 - Confirm bench/active player separation logic is correct: a player is benched only if they are in `substitutions[].outPlayerId` AND not currently in `currentOnCourt`
 
 ### 5. Stats correctness
-- `cardPoints` = ace + attack_win_2nd + attack_win_3rd + block (no opponent_error)
-- `cardAttacks` = all attack touches (wins + cont + out + blocked)
-- `cardMistakes` = serve_error + defense_error + set_error + block_mistake (no attack errors)
+- Points and errors have ONE definition each: `PLAYER_POINT_EVENTS` and `PLAYER_ERROR_EVENTS` in `constants.js`. Every stat (cards, tables, set cards, exports, error chart, clutch, contribution) must count from them — flag any hand-written list of point or error types
+- `cardAttacks` = all attack touches (wins + cont + out + steps + net touch + blocked)
 - Live screen stats must use `currentSet.events` only — not all sets combined
 - Stats page Players tab must use `filteredEvents` (respects selected set filter)
 
