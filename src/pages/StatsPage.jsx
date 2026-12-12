@@ -12,6 +12,8 @@ import AnalysisTab from './AnalysisTab';
 import ReassignPlayerModal from '../components/modals/ReassignPlayerModal';
 import SharePanel from '../components/modals/SharePanel';
 import PlayersTab from './PlayersTab';
+import ScoutingTab from './ScoutingTab';
+import { isScoutingMatch } from '../utils/scouting';
 
 function StatBadge({ value, label, color = 'default', size = 'md' }) {
   const colorClass = {
@@ -112,7 +114,8 @@ export default function StatsPage({ sharedMatch = null }) {
   const dispatch = matchCtx?.dispatch;
   const navigate = matchCtx?.navigate ?? (() => {});
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState('overview');
+  const scouting = isScoutingMatch(sharedMatch ?? matchCtx?.state.currentMatch);
+  const [activeTab, setActiveTab] = useState(scouting ? 'scouting' : 'overview');
   const [exporting, setExporting] = useState(false);
   const [selectedSetIdx, setSelectedSetIdx] = useState(null); // global set filter, null = all sets
   const [showReopenConfirm, setShowReopenConfirm] = useState(false);
@@ -151,24 +154,30 @@ export default function StatsPage({ sharedMatch = null }) {
 
   async function handleExportExcel() {
     setExporting(true);
-    try { await exportToExcel(currentMatch); }
+    try { await exportToExcel(currentMatch, selectedSetIdx); }
     catch (e) { console.error(e); alert('Export failed: ' + e.message); }
     finally { setExporting(false); }
   }
 
   async function handleExportPDF() {
     setExporting(true);
-    try { await exportToPDF(currentMatch); }
+    try { await exportToPDF(currentMatch, selectedSetIdx); }
     catch (e) { console.error(e); alert('Export failed: ' + e.message); }
     finally { setExporting(false); }
   }
 
-  const tabs = [
+  // Scouting matches: no errors or contribution score (only points are logged)
+  const tabs = scouting ? [
+    { id: 'scouting',  labelKey: 'scoutingTab' },
+    { id: 'analysis',  labelKey: 'analysis' },
+  ] : [
     { id: 'overview',  labelKey: 'overview' },
     { id: 'players',   labelKey: 'players' },
     { id: 'sets',      labelKey: 'setStatsLabel' },
     { id: 'analysis',  labelKey: 'analysis' },
-  ];
+  ];  // A tab that doesn't exist for this kind of match falls back to the first one
+  const shownTab = tabs.some(x => x.id === activeTab) ? activeTab : tabs[0].id;
+
 
   return (
     <div className="safe-screen min-h-screen bg-slate-900 flex flex-col">
@@ -295,7 +304,7 @@ export default function StatsPage({ sharedMatch = null }) {
           <button
             key={tab.id}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${
-              activeTab === tab.id ? 'text-blue-400 border-b-2 border-blue-400' : 'text-slate-400 hover:text-white'
+              shownTab === tab.id ? 'text-blue-400 border-b-2 border-blue-400' : 'text-slate-400 hover:text-white'
             }`}
             onClick={() => setActiveTab(tab.id)}
           >
@@ -307,8 +316,15 @@ export default function StatsPage({ sharedMatch = null }) {
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
 
+        {/* Scouting tab */}
+        {shownTab === 'scouting' && scouting && (
+          <div className="animate-fade-in">
+            <ScoutingTab match={currentMatch} sets={filteredSets} sideLabels={sideLabelsFor(currentMatch, t)} t={t} />
+          </div>
+        )}
+
         {/* Overview tab */}
-        {activeTab === 'overview' && teamStats && (
+        {shownTab === 'overview' && teamStats && (
           <div className="animate-fade-in space-y-4">
             <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-700 text-slate-300 font-semibold text-sm">
@@ -422,7 +438,7 @@ export default function StatsPage({ sharedMatch = null }) {
         )}
 
         {/* Players tab */}
-        {activeTab === 'players' && (
+        {shownTab === 'players' && (
           <div className="animate-fade-in space-y-3">
             {!readOnly && (
               <div className="flex justify-end">
@@ -439,14 +455,14 @@ export default function StatsPage({ sharedMatch = null }) {
         )}
 
         {/* Analysis tab */}
-        {activeTab === 'analysis' && (
+        {shownTab === 'analysis' && (
           <div className="animate-fade-in">
-            <AnalysisTab currentMatch={currentMatch} selectedSetIdx={selectedSetIdx} readOnly={readOnly} t={t} />
+            <AnalysisTab currentMatch={currentMatch} selectedSetIdx={selectedSetIdx} readOnly={readOnly} scouting={scouting} t={t} />
           </div>
         )}
 
         {/* Sets tab */}
-        {activeTab === 'sets' && (
+        {shownTab === 'sets' && (
           <div className="animate-fade-in space-y-3">
             {visibleSets.map(({ set, idx }) => (
               <SetCard key={idx} set={set} setNum={idx + 1} players={players} t={t} />

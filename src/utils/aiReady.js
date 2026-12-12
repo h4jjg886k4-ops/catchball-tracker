@@ -24,7 +24,7 @@ export function extractMatchContext(match) {
 }
 
 export function extractAttackPatterns(sets) {
-  const allDrawings = sets.flatMap(s => s.attackDrawings || []).map(normalizeDrawing);
+  const allDrawings = sets.flatMap(s => (s.attackDrawings || []).filter(d => d.side !== 'analyzed')).map(normalizeDrawing);
   return {
     totalAttacks: allDrawings.length,
     attacksBySet: sets.map((s, i) => ({

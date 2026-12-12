@@ -22,6 +22,7 @@ import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErr
 import { calcServeOutcomes } from '../utils/stats';
 import { setRallies, findRuns, findPhases, runSummary } from '../utils/momentum';
 import { describeManualScore } from '../utils/teamLabels';
+import { scoutEventLabelKey } from '../utils/scouting';
 import EffValue from '../components/ui/EffValue';
 
 const ERROR_RED_RAMP = ['#7f1d1d', '#991b1b', '#b91c1c', '#dc2626', '#ef4444', '#f87171'];
@@ -1213,7 +1214,7 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
                     <>
                       <span className="text-slate-300">{p ? p.name : '—'}</span>
                       <span className="text-slate-500 ml-2">
-                        {EVENT_TYPE_I18N_KEY[ev.type] ? t(EVENT_TYPE_I18N_KEY[ev.type]) : ev.type}
+                        {scoutEventLabelKey(ev) ? t(scoutEventLabelKey(ev)) : EVENT_TYPE_I18N_KEY[ev.type] ? t(EVENT_TYPE_I18N_KEY[ev.type]) : ev.type}
                       </span>
                     </>
                   )}
@@ -1251,7 +1252,7 @@ function EventLogSection({ currentMatch, selectedSetIdx, players, t }) {
 // ── Main AnalysisTab component ────────────────────────────────────────────────
 // selectedSetIdx comes from the global set filter on StatsPage (null = all sets)
 // readOnly (public share page): cached AI insights are shown, generating new ones is not
-export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readOnly = false, t }) {
+export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readOnly = false, scouting = false, t }) {
   const dispatch = useOptionalMatch()?.dispatch;
   const players = currentMatch.homeTeam.players;
 
@@ -1349,6 +1350,8 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       {/* 1. Match Score Banner */}
       <MatchScoreHeader currentMatch={currentMatch} t={t} />
 
+      {/* Scouting matches log only points: no error / contribution sections */}
+      {!scouting && (<>
       {/* 2. Summary Cards */}
       <SummaryCards
         teamStats={teamStats}
@@ -1379,6 +1382,8 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       {/* 5. Attack Distribution */}
       <AttackDistributionChart playerAdvancedList={playerAdvancedList} t={t} />
 
+      </>)}
+
       {/* 6. Score Timeline — per-set charts */}
       <ScoreTimelineChart
         sets={filteredSets}
@@ -1402,6 +1407,7 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       {/* 7. Momentum */}
       <MomentumSection momentum={momentum} homeTeamName={currentMatch.homeTeam.name} t={t} />
 
+      {!scouting && (<>
       {/* 8. Clutch Analysis */}
       <ClutchSection
         playerAdvancedList={playerAdvancedList}
@@ -1429,11 +1435,16 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
       {/* 13. Error Breakdown */}
       <ErrorBreakdownChart allEvents={filteredEvents} sets={filteredSets} t={t} />
 
+      </>)}
+
       {/* 13b. Opponent errors */}
       <OpponentErrorsSection allEvents={filteredEvents} opponentName={currentMatch.opponentTeam.name} t={t} />
 
+      {!scouting && (<>
       {/* 14. Detailed Player Stats */}
       <DetailedPlayerStats playerAdvancedList={playerAdvancedList} players={players} t={t} />
+
+      </>)}
 
       {/* 15. Full Event Log */}
       <EventLogSection currentMatch={currentMatch} selectedSetIdx={selectedSetIdx} players={players} t={t} />

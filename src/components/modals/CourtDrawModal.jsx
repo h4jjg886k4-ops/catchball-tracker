@@ -8,6 +8,7 @@ import {
   PLAYER_ERROR_TYPES, defaultPlayerPositions,
 } from '../../utils/courtAnnotations';
 import { sideLabelsFor } from '../../utils/teamLabels';
+import { SCOUT_POINT_METHODS, SCOUT_LOST_METHODS } from '../../utils/scouting';
 
 const COURT_COLOR = '#1a3a5c';
 const LINE_COLOR = '#93c5fd';
@@ -201,7 +202,11 @@ export default function CourtDrawModal() {
   const isManual = pendingCourtDraw?.eventType === 'manual';
   // ⛔ Defence error opens the same board with the error pre-tagged on the player
   const preTag = pendingCourtDraw?.preTag ?? null;
-  const isAnnotation = isManual || !!preTag;
+  // Scouting: a point for the analyzed team (side 'analyzed') or the attack that beat
+  // them (side 'opponent') — direction + 🏐 only, no formation or error tags
+  const scout = pendingCourtDraw?.scout ?? null;
+  const isAnnotation = (isManual || !!preTag) && !scout;
+  const showBall = isAnnotation || !!scout;
   const sideLabels = sideLabelsFor(currentMatch, t);
   const courtLabels = { opponent: sideLabels.opponent.toLocaleUpperCase(), home: sideLabels.home.toLocaleUpperCase() };
   const flipped = isFlipped(currentMatch?.courtOrientation);
@@ -214,6 +219,8 @@ export default function CourtDrawModal() {
   const [playerErrors, setPlayerErrors] = useState(() => (preTag ? [preTag] : [])); // [{ playerId, errorType }]
   const [panelFor, setPanelFor]         = useState(() => preTag?.playerId ?? null);  // player whose error panel is open
   const [ball, setBall]                 = useState(null);  // { x, y } once the 🏐 has been placed
+  const [scoutMethod, setScoutMethod]   = useState(null);  // lost point: how it ended (optional)
+  const [involvedId, setInvolvedId]     = useState(null);  // lost point: analyzed-team player involved (optional)
   const dragRef = useRef(null);
 
   const redraw = useCallback(() => {
@@ -397,6 +404,8 @@ export default function CourtDrawModal() {
           tagged: playerErrors.some(e => e.playerId === id),
         })));
       if (ball) drawBallMarker(canvas.getContext('2d'), ball, canvas.width, canvas.height);
+    } else if (scout && ball) {
+      drawBallMarker(canvas.getContext('2d'), ball, canvas.width, canvas.height);
     }
     const imageData = canvas.toDataURL('image/png');
     const lastPath = paths[paths.length - 1];
@@ -411,6 +420,11 @@ export default function CourtDrawModal() {
       playerPositions: movedAny ? Object.entries(playerPos).map(([playerId, pt]) => ({ playerId, x: pt.x, y: pt.y })) : [],
       playerErrors,
       ...(ball ? { ballLanding: ball } : {}),
+    } : scout ? {
+      ...(ball ? { ballLanding: ball } : {}),
+      scoutTags: scout.side === 'opponent'
+        ? { ...(scoutMethod ? { method: scoutMethod } : {}), ...(involvedId ? { involvedPlayerId: involvedId } : {}) }
+        : {},
     } : {};
     dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, imageData, ...annotations });
   }
@@ -426,10 +440,21 @@ export default function CourtDrawModal() {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <div>
+          {scout ? (
+            <div className={`font-bold text-sm flex items-center gap-2 ${scout.side === 'analyzed' ? 'text-green-400' : 'text-red-400'}`} data-scout-board={scout.side}>
+              <span className={`w-2 h-2 rounded-full animate-pulse ${scout.side === 'analyzed' ? 'bg-green-400' : 'bg-red-400'}`}></span>
+              {scout.side === 'analyzed' ? (() => {
+                const p = players.find(x => x.id === scout.attackerId);
+                const m = SCOUT_POINT_METHODS.find(x => x.method === scout.method);
+                return `${t('scoutPointAnalyzed')} · ${p ? `#${p.number} ${p.name}` : ''}${m ? ` · ${t(m.labelKey)}` : ''}`;
+              })() : t('scoutPointOpponent')}
+            </div>
+          ) : (
           <div className={`font-bold text-sm flex items-center gap-2 ${isBlockingMistake ? 'text-amber-400' : 'text-red-400'}`}>
             <span className={`w-2 h-2 rounded-full animate-pulse ${isBlockingMistake ? 'bg-amber-400' : 'bg-red-400'}`}></span>
             {isBlockingMistake ? t('blockingMistakeEvent') : t('opponentScored')}
           </div>
+          )}
           {score && (
             <div className="text-slate-400 text-xs mt-0.5">
               {t('score')}: {score.home} – {score.opponent}
@@ -454,7 +479,7 @@ export default function CourtDrawModal() {
               </span>
               <span className="block text-slate-400">{t('annotateDragHint')}</span>
             </>
-          ) : isBlockingMistake ? t('drawBlockingHint') : t('drawAttackHint')}
+          ) : scout ? t('scoutDrawHint') : isBlockingMistake ? t('drawBlockingHint') : t('drawAttackHint')}
         </span>
         <button
           className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold flex-shrink-0 transition-colors active:scale-95 ${
@@ -528,7 +553,7 @@ export default function CourtDrawModal() {
         })}
 
         {/* Ball marker: drag it to where the ball landed / went out */}
-        {isAnnotation && (
+        {showBall && (
           <button
             type="button"
             className={`absolute w-10 h-10 -ml-5 -mt-5 rounded-full flex items-center justify-center text-2xl select-none ${
@@ -597,6 +622,42 @@ export default function CourtDrawModal() {
         );
       })()}
 
+      {/* Scouting, lost point: how it ended + the player involved (both optional) */}
+      {scout?.side === 'opponent' && (
+        <div className="px-3 pb-2 flex-shrink-0 space-y-1.5" data-scout-tags>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-slate-400 text-xs me-1">{t('scoutHowEnded')}</span>
+            {SCOUT_LOST_METHODS.map(m => (
+              <button
+                key={m.method}
+                type="button"
+                aria-pressed={scoutMethod === m.method}
+                className={`min-h-[40px] px-3 rounded-lg border text-sm font-semibold ${scoutMethod === m.method ? 'bg-red-700 border-red-400 text-white' : 'bg-slate-700 border-slate-600 text-slate-200'}`}
+                onClick={() => setScoutMethod(v => (v === m.method ? null : m.method))}
+              >
+                {t(m.labelKey)}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-slate-400 text-xs me-1">{t('scoutInvolved')}</span>
+            {(drawSet?.rotation || []).filter(Boolean).map(id => players.find(p => p.id === id)).filter(Boolean).map(p => (
+              <button
+                key={p.id}
+                type="button"
+                dir="ltr"
+                aria-pressed={involvedId === p.id}
+                className={`min-h-[40px] min-w-[44px] px-2 rounded-lg border text-sm font-bold ${involvedId === p.id ? 'bg-blue-600 border-blue-300 text-white' : 'bg-slate-700 border-slate-600 text-slate-200'}`}
+                onClick={() => setInvolvedId(v => (v === p.id ? null : p.id))}
+                title={p.name}
+              >
+                #{p.number}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 pb-4 flex-shrink-0 gap-3">
         <div className="flex gap-2">
@@ -636,7 +697,7 @@ export default function CourtDrawModal() {
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-green-700 hover:bg-green-600 text-white font-bold text-sm transition-colors active:scale-95"
           onClick={handleSave}
         >
-          <Check size={16} /> {isAnnotation ? t('doneBtn') : t('save')}
+          <Check size={16} /> {isAnnotation || scout ? t('doneBtn') : t('save')}
         </button>
       </div>
     </div>

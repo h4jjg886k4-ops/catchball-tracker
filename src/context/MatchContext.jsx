@@ -144,6 +144,8 @@ function reducer(state, action) {
         ...createEmptyMatch(action.homeTeam, action.opponentTeam),
         // { home, opponent } label keys — see utils/teamLabels.js
         ...(action.sideLabels ? { sideLabels: action.sideLabels } : {}),
+        // 'scouting' = analyzing a team that is not mine; absent on regular matches
+        ...(action.mode ? { mode: action.mode } : {}),
       };
       return { ...state, currentMatch: match, view: VIEWS.LIVE, needsServeSetup: true };
     }
@@ -217,7 +219,8 @@ function reducer(state, action) {
         rotationHistory: newRotationHistory,
       };
 
-      const showCourtDraw = COURT_DRAW_EVENTS.has(event.type);
+      // Scouting attack / ace: the board opens as an annotation of this point
+      const showCourtDraw = COURT_DRAW_EVENTS.has(event.type) || !!action.scoutDraw;
       return {
         ...state,
         currentMatch: updatedMatch,
@@ -230,6 +233,7 @@ function reducer(state, action) {
             setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: event.timestamp, eventType: event.type, eventId: event.id,
             // ⛔ opens the +1 board with the error already tagged on the player
             ...(event.type === T.DEFENSE_ERROR && event.playerId ? { preTag: { playerId: event.playerId, errorType: T.DEFENSE_ERROR } } : {}),
+            ...(action.scoutDraw ? { scout: action.scoutDraw } : {}),
           }
           : null,
         lastUndoneEvent: null,
@@ -341,6 +345,8 @@ function reducer(state, action) {
         ...(action.playerErrors?.length ? { playerErrors: action.playerErrors } : {}),
         ...(action.ballLanding ? { ballLanding: action.ballLanding } : {}),
         ...(action.playerPositive?.length ? { playerPositive: action.playerPositive } : {}),
+        // Scouting: side / outcome / attackerId from the opening action, method / involved player from the board
+        ...(pendingCourtDraw.scout ? { ...pendingCourtDraw.scout, ...(action.scoutTags || {}) } : {}),
       };
       const isBlockingMistake = pendingCourtDraw.eventType === 'block_mistake';
       // ⛔ board: the rally's cause follows the error type the coach settled on for the
@@ -466,7 +472,11 @@ function reducer(state, action) {
         showCourtDraw,
         lastUndoneEvent: null,
         pendingCourtDraw: showCourtDraw
-          ? { setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: Date.now(), eventType: 'manual', eventId: manualEventId }
+          ? {
+            setIndex, score: { home: newHomeScore, opponent: newOpponentScore }, timestamp: Date.now(), eventType: 'manual', eventId: manualEventId,
+            // Scouting: the board records the attack that beat the analyzed team
+            ...(match.mode === 'scouting' ? { scout: { side: 'opponent', outcome: 'lost' } } : {}),
+          }
           : state.pendingCourtDraw,
       };
     }
@@ -709,10 +719,13 @@ function reducer(state, action) {
       const swapTags = list => list?.map(e => (e.playerId === fromId ? { ...e, playerId: toId } : e));
       const swapErrors = d => (
         d.playerErrors?.some(e => e.playerId === fromId) || d.playerPositive?.some(e => e.playerId === fromId)
+        || d.attackerId === fromId || d.involvedPlayerId === fromId
           ? {
             ...d,
             ...(d.playerErrors ? { playerErrors: swapTags(d.playerErrors) } : {}),
             ...(d.playerPositive ? { playerPositive: swapTags(d.playerPositive) } : {}),
+            ...(d.attackerId === fromId ? { attackerId: toId } : {}),
+            ...(d.involvedPlayerId === fromId ? { involvedPlayerId: toId } : {}),
           }
           : d);
       const sets = match.sets.map(set => ({

@@ -7,6 +7,7 @@ import { VIEWS, EVENT_TYPES as T, EVENT_CONFIG, HOME_SCORE_EVENTS, OPPONENT_SCOR
 import { EVENT_TYPE_I18N_KEY } from '../i18n/translations';
 import { calcPlayerStats } from '../utils/stats';
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, describeExcellentDefence, DEFENCE_ZONES } from '../utils/courtAnnotations';
+import { isScoutingMatch, SCOUT_POINT_METHODS, scoutEventLabelKey } from '../utils/scouting';
 import { describeManualScore } from '../utils/teamLabels';
 import ScoreHeader from '../components/ui/ScoreHeader';
 import SubstitutionModal from '../components/modals/SubstitutionModal';
@@ -44,6 +45,11 @@ function BigBtn({ emoji, label, score, color = 'slate', onClick }) {
   );
 }
 
+// Scouting point for the analyzed team — a normal home-scoring event, marked `scouting`
+function scoutPointEvent(m, playerId) {
+  return { id: uuidv4(), type: m.type, playerId: playerId ?? null, timestamp: Date.now(), scouting: true };
+}
+
 function SmallBtn({ emoji, label, score, color = 'slate', onClick }) {
   const cls = {
     green:  'bg-green-900/70 border-green-700 text-green-200 active:bg-green-800',
@@ -77,7 +83,8 @@ export default function LiveMatchPage() {
   const [showEndSetConfirm, setShowEndSetConfirm] = useState(false);
   const [showEventLog, setShowEventLog] = useState(false);
   const [showRosterEdit, setShowRosterEdit] = useState(false);
-  const [zonePromptFor, setZonePromptFor]   = useState(null);   // event id of the excellent defence awaiting "Where?"
+  const [zonePromptFor, setZonePromptFor]   = useState(null);
+  const [scoutPick, setScoutPick]           = useState(false);  // scouting: waiting for "who scored?"   // event id of the excellent defence awaiting "Where?"
   const [undoFlash, setUndoFlash] = useState(false);
   // Flash on the last-event bar — increments per logged event, resets after 1s
   const [eventFlashCount, setEventFlashCount] = useState(0);
@@ -128,7 +135,9 @@ export default function LiveMatchPage() {
 
   const lastEvent      = allEvents[allEvents.length - 1];
   const lastEventConf  = lastEvent ? EVENT_CONFIG.find(e => e.type === lastEvent.type) : null;
-  const lastEventLabel = lastEventConf && EVENT_TYPE_I18N_KEY[lastEventConf.type]
+  const scouting = isScoutingMatch(currentMatch);
+  const lastEventLabel = scoutEventLabelKey(lastEvent) ? t(scoutEventLabelKey(lastEvent))
+    : lastEventConf && EVENT_TYPE_I18N_KEY[lastEventConf.type]
     ? t(EVENT_TYPE_I18N_KEY[lastEventConf.type]) : lastEventConf?.label;
   const lastEventPlayerName = lastEvent?.playerId
     ? (players.find(p => p.id === lastEvent.playerId)?.name?.split(' ')[0] ?? null)
@@ -165,6 +174,27 @@ export default function LiveMatchPage() {
   function pickDefenceZone(zone) {
     if (zone) dispatch({ type: 'SET_EVENT_ZONE', eventId: zonePromptFor, zone });
     setZonePromptFor(null);
+  }
+
+  // Scouting: a point for the analyzed team by the selected player (or no player for
+  // an opponent error). Normal scoring event; Attack / Ace open the board to annotate it.
+  function recordScoutPoint(m, playerId = selectedPlayerId) {
+    dispatch({
+      type: 'RECORD_EVENT',
+      event: scoutPointEvent(m, playerId),
+      ...(m.draw && playerId ? { scoutDraw: { side: 'analyzed', outcome: 'point', method: m.method, attackerId: playerId } } : {}),
+    });
+    clearFlow();
+    setScoutPick(false);
+    setEventFlashCount(c => c + 1);
+  }
+
+  // Scouting: the analyzed team lost the rally — +1 opponent, the board opens for the attack that beat them
+  function recordScoutLost() {
+    setScoutPick(false);
+    dispatch({ type: 'DESELECT_PLAYER' });
+    dispatch({ type: 'ADJUST_SCORE', team: 'opponent', delta: 1 });
+    setEventFlashCount(c => c + 1);
   }
 
   // Out / Steps / Net Touch carry the ball number of the section that opened the menu
@@ -256,6 +286,7 @@ export default function LiveMatchPage() {
                   const evPlayer = players.find(p => p.id === ev.playerId);
                   label = isManual ? describeManualScore(ev, currentMatch, t)
                     : ev.type === T.DEFENCE_EXCELLENT ? describeExcellentDefence(ev, evPlayer, t)
+                    : scoutEventLabelKey(ev) ? t(scoutEventLabelKey(ev))
                     : conf && EVENT_TYPE_I18N_KEY[conf.type]
                     ? t(EVENT_TYPE_I18N_KEY[conf.type]) : conf?.label ?? ev.type;
                   subLine = evPlayer && ev.type !== T.DEFENCE_EXCELLENT ? `#${evPlayer.number} ${evPlayer.name}` : null;
@@ -441,6 +472,19 @@ export default function LiveMatchPage() {
 
     // ── Inline action area renderer ────────────────────────────────────────
     function InlineActionArea() {
+      // Scouting: how did the selected player score?
+      if (scouting) {
+        return (
+          <div className="p-2 flex flex-col gap-2" data-scout-methods>
+            <div className="text-teal-300 text-xs font-bold px-1">{t('scoutHow', { name: `#${selectedPlayer.number} ${selectedPlayer.name}` })}</div>
+            <div className="grid grid-cols-2 gap-2" style={{ gridTemplateRows: '72px 72px' }}>
+              {SCOUT_POINT_METHODS.map(m => (
+                <BigBtn key={m.method} emoji={m.emoji} label={t(m.labelKey)} score="+1" color="green" onClick={() => recordScoutPoint(m)} />
+              ))}
+            </div>
+          </div>
+        );
+      }
       if (currentFlow === 'attackErr')        return <AttackErrScreen />;
       if (currentFlow === 'attackErrBlocked') return <BlockedBallScreen />;
 
@@ -603,7 +647,24 @@ export default function LiveMatchPage() {
 
         {/* Action area */}
         <div className="flex-1 min-h-0 overflow-y-auto">
-          {!selectedPlayer ? (
+          {!selectedPlayer && scouting ? (
+            scoutPick ? (
+              <div className="p-3 flex flex-col gap-2" data-scout-pick>
+                <div className="text-green-300 font-bold text-sm text-center py-2 rounded-xl border border-dashed border-green-700 animate-pulse">
+                  👆 {t('scoutTapScorer')}
+                </div>
+                <div className="grid grid-cols-2 gap-2" style={{ gridTemplateRows: '64px' }}>
+                  <BigBtn emoji="🎁" label={t('scoutNoPlayerError')} score="+1" color="green" onClick={() => recordScoutPoint(SCOUT_POINT_METHODS.find(m => m.method === 'error'), null)} />
+                  <BigBtn emoji="✕" label={t('cancel')} color="slate" onClick={() => setScoutPick(false)} />
+                </div>
+              </div>
+            ) : (
+              <div className="p-2 grid grid-cols-2 gap-2" style={{ gridTemplateRows: '96px' }} data-scout-actions>
+                <BigBtn emoji="🟢" label={t('scoutPointAnalyzed')} score="+1" color="green" onClick={() => setScoutPick(true)} />
+                <BigBtn emoji="🔴" label={t('scoutPointOpponent')} score="+1" color="red" onClick={recordScoutLost} />
+              </div>
+            )
+          ) : !selectedPlayer ? (
             <div className="flex items-center justify-center h-full min-h-[60px]">
               <span className="text-slate-600 text-sm">{hasRotation ? t('tapPlayerToLog') : ''}</span>
             </div>
@@ -616,13 +677,13 @@ export default function LiveMatchPage() {
                     {selectedPlayer.number}
                   </div>
                   <span className="text-blue-200 text-sm font-semibold">{selectedPlayer.name}</span>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${appMode === 'game' ? 'bg-blue-800 text-blue-300' : 'bg-purple-800 text-purple-300'}`}>
-                    {t(appMode === 'game' ? 'gameModeShort' : 'coachModeShort')}
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${scouting ? 'bg-teal-800 text-teal-200' : appMode === 'game' ? 'bg-blue-800 text-blue-300' : 'bg-purple-800 text-purple-300'}`}>
+                    {t(scouting ? 'scoutingModeShort' : appMode === 'game' ? 'gameModeShort' : 'coachModeShort')}
                   </span>
                 </div>
                 <button
                   className="text-slate-500 hover:text-slate-300 text-lg leading-none px-1 transition-colors"
-                  onClick={() => { dispatch({ type: 'DESELECT_PLAYER' }); clearFlow(); }}
+                  onClick={() => { dispatch({ type: 'DESELECT_PLAYER' }); clearFlow(); setScoutPick(false); }}
                 >
                   ✕
                 </button>
@@ -644,6 +705,12 @@ export default function LiveMatchPage() {
       <div className="flex-shrink-0 bg-slate-900/95 border-b border-slate-700/60 flex items-center px-2 py-1.5 gap-2" dir="ltr">
         {!showEndSetConfirm ? (
           <>
+            {/* A scouting match stays in Scouting (the mode belongs to the match) */}
+            {scouting ? (
+              <span className="flex-shrink-0 px-2.5 py-2 rounded-lg bg-teal-800 border border-teal-600 text-teal-100 text-xs font-bold" data-scout-badge>
+                🔍 {t('scoutingModeShort')}
+              </span>
+            ) : (
             <div className="flex-shrink-0 flex items-center border border-slate-700 rounded-lg overflow-hidden">
               <button
                 className={`px-2.5 py-2 text-xs font-bold transition-colors ${
@@ -663,6 +730,7 @@ export default function LiveMatchPage() {
                 {t('coachModeShort')}
               </button>
             </div>
+            )}
             <button
               className="flex-1 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-black text-sm transition-all shadow-md shadow-orange-900/40"
               onClick={() => setShowEndSetConfirm(true)}

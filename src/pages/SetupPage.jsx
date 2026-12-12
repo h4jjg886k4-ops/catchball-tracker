@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { saveTeamFS } from '../utils/firestore';
 import { POSITIONS, VIEWS } from '../utils/constants';
 import { resolveSideLabels } from '../utils/teamLabels';
+import { SCOUTING } from '../utils/scouting';
 
 const POSITION_LIST = Object.values(POSITIONS);
 
@@ -77,11 +78,12 @@ function OppPlayerRow({ player, onUpdate, onRemove, t }) {
 }
 
 // ── Saved teams panel ─────────────────────────────────────────────────────
-function SavedTeamsPanel({ type, accentColor, onLoad, t }) {
+function SavedTeamsPanel({ type, accentColor, onLoad, t, anyType = false }) {
   const { state, dispatch } = useMatch();
   const [open, setOpen] = useState(false);
 
-  const teams = state.savedTeams.filter(s => s.type === type);
+  // Scouting: the analyzed team is often a saved opponent, so offer every saved team
+  const teams = state.savedTeams.filter(s => anyType || s.type === type);
 
   function handleDelete(teamId) {
     dispatch({ type: 'DELETE_TEAM_FROM_STATE', teamId });
@@ -263,7 +265,12 @@ export default function SetupPage() {
 
   // ── Side labels: starred "my team" decides; otherwise the coach picks ────
   const myTeamName = state.savedTeams.find(tm => tm.id === state.myTeamId)?.name ?? null;
-  const sideLabels = resolveSideLabels(homeTeamName, oppTeamName, myTeamName);
+  // 'regular' (Coach / Game for my team) or 'scouting' (analyzing a team that is not mine)
+  const [matchType, setMatchType] = useState('regular');
+  const scouting = matchType === SCOUTING;
+  const sideLabels = scouting
+    ? { home: 'analyzedTeam', opponent: 'scoutOpponentSide', needsPick: false }
+    : resolveSideLabels(homeTeamName, oppTeamName, myTeamName);
 
   // Make the opponent-tab team the analyzed (tracked) side by swapping the tabs
   function swapSides() {
@@ -285,13 +292,15 @@ export default function SetupPage() {
     dispatch({
       type: 'SETUP_COMPLETE',
       sideLabels: { home: sideLabels.home, opponent: sideLabels.opponent },
+      ...(scouting ? { mode: SCOUTING } : {}),
       homeTeam: {
         name: homeTeamName.trim(),
         players: validPlayers.map(p => ({ ...p, name: p.name.trim() })),
       },
       opponentTeam: {
         name: oppTeamName.trim(),
-        players: oppPlayers.filter(p => p.number).map(p => ({ ...p, name: (p.name || '').trim() })),
+        // Scouting: the opponent is a plain side with no roster
+        players: scouting ? [] : oppPlayers.filter(p => p.number).map(p => ({ ...p, name: (p.name || '').trim() })),
       },
     });
   }
@@ -336,10 +345,35 @@ export default function SetupPage() {
           </div>
         )}
 
+        {/* Match type: regular (my team) or scouting (a team that is not mine) */}
+        <div className="mb-5" data-match-type>
+          <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold block mb-2">{t('matchTypeLabel')}</label>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { id: 'regular', label: t('matchTypeRegular'), hint: t('matchTypeRegularHint'), on: 'border-blue-500 bg-blue-900/40' },
+              { id: SCOUTING,  label: t('scoutingModeShort'), hint: t('scoutingHint'),       on: 'border-teal-500 bg-teal-900/40' },
+            ].map(o => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={matchType === o.id}
+                className={`rounded-xl border-2 px-3 py-2.5 text-start transition-colors ${matchType === o.id ? o.on : 'border-slate-700 bg-slate-800 hover:border-slate-500'}`}
+                onClick={() => setMatchType(o.id)}
+              >
+                <div className="text-white font-bold text-sm flex items-center gap-1.5">
+                  {matchType === o.id && <Check size={14} />}{o.label}
+                </div>
+                <div className="text-slate-400 text-[11px] leading-snug mt-0.5">{o.hint}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* ── My Team tab ──────────────────────────────────────────────── */}
         {tab === 'home' && (
           <div className="animate-fade-in">
-            <SavedTeamsPanel type="home" accentColor="blue" onLoad={loadHomeTeam} t={t} />
+            {scouting && <p className="text-teal-300 text-xs mb-3">{t('scoutingTeamHint')}</p>}
+            <SavedTeamsPanel type="home" accentColor="blue" onLoad={loadHomeTeam} t={t} anyType={scouting} />
 
             {/* Team name */}
             <div className="mb-5">
@@ -409,6 +443,10 @@ export default function SetupPage() {
               />
             </div>
 
+            {scouting ? (
+              <p className="text-slate-500 text-xs mb-1" data-scout-no-roster>{t('scoutingNoRoster')}</p>
+            ) : (
+            <>
             {/* Player list */}
             <div className="mb-1">
               <label className="text-slate-400 text-xs uppercase tracking-wider font-semibold block mb-3">
@@ -434,6 +472,8 @@ export default function SetupPage() {
             </div>
 
             <SaveTeamButton teamName={oppTeamName} players={oppPlayers} type="opponent" isHome={false} t={t} />
+            </>
+            )}
 
             {/* Neither (or both) teams is the starred "my team": coach picks the analyzed side */}
             {sideLabels.needsPick && homeTeamName.trim() && oppTeamName.trim() && (

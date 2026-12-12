@@ -1,7 +1,10 @@
 import { calcPlayerStats, calcSetStats } from './stats';
 import { EVENT_CONFIG } from './constants';
+import { isScoutingMatch, scoutingReport, scoutEventLabelKey } from './scouting';
 
-export async function exportToExcel(match) {
+const SCOUT_LOG_LABEL = { scoutAttackPoint: 'Attack point', scoutAcePoint: 'Ace', scoutBlockPoint: 'Block point', scoutOppErrorPoint: 'Opponent error' };
+
+export async function exportToExcel(match, selectedSetIdx = null) {
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
@@ -43,8 +46,30 @@ export async function exportToExcel(match) {
       ];
     }),
   ];
-  const statsSheet = XLSX.utils.aoa_to_sheet(statsRows);
-  XLSX.utils.book_append_sheet(wb, statsSheet, 'Player Stats');
+  if (isScoutingMatch(match)) {
+    // Scouting: points / directions / how they lose points instead of error stats
+    const r = scoutingReport(match, selectedSetIdx);
+    const aoa = [
+      ['Scouting report', match.homeTeam.name, r.setsLabel],
+      [],
+      [`Points by player (${r.teamPoints} team points)`],
+      r.points.head, ...r.points.rows,
+      [],
+      ['Attack zones by player (landing spots)'],
+      r.zones.head, ...r.zones.rows,
+      [],
+      ['Insights'], ...r.insights.map(x => [x]),
+      [],
+      [`How they lose points (${r.lost.total})`],
+      r.lost.head, ...r.lost.rows,
+      [],
+      r.lost.zoneHead, r.lost.zoneRow,
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Scouting');
+  } else {
+    const statsSheet = XLSX.utils.aoa_to_sheet(statsRows);
+    XLSX.utils.book_append_sheet(wb, statsSheet, 'Player Stats');
+  }
 
   // Events log sheet
   const eventRows = [
@@ -57,7 +82,7 @@ export async function exportToExcel(match) {
           si + 1,
           new Date(e.timestamp).toLocaleTimeString(),
           player ? `${player.name} (#${player.number})` : 'Unknown',
-          eventConf ? eventConf.label : e.type,
+          SCOUT_LOG_LABEL[scoutEventLabelKey(e)] ?? (eventConf ? eventConf.label : e.type),
           e.homeScore,
           e.opponentScore,
         ];
@@ -71,9 +96,11 @@ export async function exportToExcel(match) {
   XLSX.writeFile(wb, filename);
 }
 
-export async function exportToPDF(match) {
+export async function exportToPDF(match, selectedSetIdx = null) {
   const { default: jsPDF } = await import('jspdf');
-  await import('jspdf-autotable');
+  // jspdf-autotable v5 only self-registers on a global window.jsPDF — attach it explicitly
+  const { applyPlugin } = await import('jspdf-autotable');
+  applyPlugin(jsPDF);
 
   const doc = new jsPDF();
   const dateStr = new Date(match.date).toLocaleDateString();
@@ -110,6 +137,25 @@ export async function exportToPDF(match) {
     headStyles: { fillColor: [30, 58, 95] },
     margin: { left: 14 },
   });
+
+  if (isScoutingMatch(match)) {
+    const r = scoutingReport(match, selectedSetIdx);
+    const table = (title, head, body) => {
+      y = doc.lastAutoTable.finalY + 12;
+      if (y > 260) { doc.addPage(); y = 20; }
+      doc.setFontSize(13);
+      doc.text(title, 14, y);
+      doc.autoTable({ startY: y + 4, head: [head], body, theme: 'striped', headStyles: { fillColor: [15, 118, 110] }, margin: { left: 14 }, styles: { fontSize: 9 } });
+    };
+    table(`Scouting: points by player (${r.setsLabel}, ${r.teamPoints} team points)`, r.points.head, r.points.rows);
+    table('Attack zones by player (landing spots)', r.zones.head, r.zones.rows);
+    if (r.insights.length) table('Insights', ['Insight'], r.insights.map(x => [x]));
+    table(`How they lose points (${r.lost.total})`, r.lost.head, r.lost.rows);
+    table('Where the attacks that beat them landed', r.lost.zoneHead, [r.lost.zoneRow]);
+    const scoutFile = `${match.homeTeam.name}_scouting_${new Date(match.date).toISOString().split('T')[0]}.pdf`;
+    doc.save(scoutFile);
+    return;
+  }
 
   // Player stats
   y = doc.lastAutoTable.finalY + 15;
