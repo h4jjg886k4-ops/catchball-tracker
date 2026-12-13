@@ -8,6 +8,7 @@ import {
   PLAYER_ERROR_TYPES, defaultPlayerPositions,
 } from '../../utils/courtAnnotations';
 import { sideLabelsFor } from '../../utils/teamLabels';
+import { isRealStroke } from '../../utils/drawingGeometry';
 import { SCOUT_POINT_METHODS, SCOUT_LOST_METHODS } from '../../utils/scouting';
 
 const COURT_COLOR = '#1a3a5c';
@@ -309,7 +310,8 @@ export default function CourtDrawModal() {
   function onEnd(e) {
     e.preventDefault();
     if (!currentPath) return;
-    if (currentPath.points.length > 1) {
+    // A touch that barely moved (e.g. a missed grab beside a player circle) is not a line
+    if (isRealStroke(currentPath)) {
       setPaths(prev => [...prev, currentPath]);
     }
     setCurrentPath(null);
@@ -501,6 +503,7 @@ export default function CourtDrawModal() {
         <canvas
           ref={canvasRef}
           className={`w-full h-full ${isEraser ? 'cursor-cell' : 'cursor-crosshair'}`}
+          style={{ touchAction: 'none' }}   // the finger draws; it never scrolls the page
           onMouseDown={onStart}
           onMouseMove={onMove}
           onMouseUp={onEnd}

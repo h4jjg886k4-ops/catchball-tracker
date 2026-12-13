@@ -1,6 +1,7 @@
 // Canvas drawing for the attack heatmaps (live heatmap and the Scouting tab).
 // Drawings are normalized first, so the side at the bottom is always my / the analyzed team.
 import { normalizeDrawing } from './courtOrientation';
+import { attackShape } from './drawingGeometry';
 
 const COURT_COLOR = '#0f2640';
 const LINE_COLOR  = '#93c5fd';
@@ -71,148 +72,166 @@ export function drawCourtBase(ctx, w, h, topLabel, bottomLabel) {
   zonePositions.forEach(({ z, x, y }) => ctx.fillText(z, x, y));
 }
 
-// Draw a single arrow from (sx,sy) to (ex,ey) with arrowhead
-function drawArrow(ctx, sx, sy, ex, ey, color, lineWidth) {
-  const angle = Math.atan2(ey - sy, ex - sx);
-  const headLen = Math.max(10, lineWidth * 3.5);
-
-  ctx.strokeStyle = color;
+// Arrowhead at the end of a polyline (pixel coords)
+function arrowHead(ctx, from, to, size, color) {
+  const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
   ctx.fillStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.globalAlpha = 1;
-
-  // Shaft
   ctx.beginPath();
-  ctx.moveTo(sx, sy);
-  ctx.lineTo(ex, ey);
-  ctx.stroke();
-
-  // Arrowhead
-  ctx.beginPath();
-  ctx.moveTo(ex, ey);
-  ctx.lineTo(ex - headLen * Math.cos(angle - 0.42), ey - headLen * Math.sin(angle - 0.42));
-  ctx.lineTo(ex - headLen * Math.cos(angle + 0.42), ey - headLen * Math.sin(angle + 0.42));
+  ctx.moveTo(to[0], to[1]);
+  ctx.lineTo(to[0] - size * Math.cos(angle - 0.42), to[1] - size * Math.sin(angle - 0.42));
+  ctx.lineTo(to[0] - size * Math.cos(angle + 0.42), to[1] - size * Math.sin(angle + 0.42));
   ctx.closePath();
   ctx.fill();
 }
 
-// Extract start+end from a drawing. startPt = first point of first path.
-// Drawings made on a flipped court are mirrored back so the opponent always attacks downward.
-function extractArrow(rawDrawing) {
-  const drawing = normalizeDrawing(rawDrawing);
-  const firstPath = drawing.paths?.[0];
-  if (!firstPath || firstPath.points.length === 0) return null;
-  const startPt = firstPath.points[0];
-  const endPt   = drawing.endPoint;
-  if (!startPt || !endPt) return null;
-  return { startPt, endPt };
+// One drawn shape: every stroke as drawn, the arrowhead on the last one
+export function drawShape(ctx, shape, w, h, { color, width, dash = null }) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (dash) ctx.setLineDash(dash);
+  for (const pts of shape.strokes) {
+    ctx.beginPath();
+    pts.forEach((p, k) => (k ? ctx.lineTo(p.x * w, p.y * h) : ctx.moveTo(p.x * w, p.y * h)));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const last = shape.strokes[shape.strokes.length - 1];
+  // aim the head along the last ~5% of the line, not the last tiny jitter
+  const end = last[last.length - 1];
+  let k = last.length - 2;
+  while (k > 0 && Math.hypot(last[k].x - end.x, last[k].y - end.y) < 0.05) k--;
+  arrowHead(ctx, [last[k].x * w, last[k].y * h], [end.x * w, end.y * h], Math.max(10, width * 3.5), color);
+  ctx.restore();
 }
 
-// Group arrows that share similar direction + end position into clusters.
-function clusterArrows(drawings, w, h) {
-  const arrows = drawings.map(extractArrow).filter(Boolean);
-  if (arrows.length === 0) return [];
-
+// Group shapes that go the same way and end close together
+function clusterShapes(shapes, w, h) {
   const used = new Set();
   const groups = [];
   const threshold = Math.min(w, h) * 0.15;
   const cosThresh = Math.cos(Math.PI / 9); // 20-degree cone
-
-  for (let i = 0; i < arrows.length; i++) {
+  const dir = s => ({ x: s.end.x - s.start.x, y: s.end.y - s.start.y });
+  for (let i = 0; i < shapes.length; i++) {
     if (used.has(i)) continue;
-    const group = [i];
     used.add(i);
-
-    const a = arrows[i];
-    const dax = a.endPt.x - a.startPt.x;
-    const day = a.endPt.y - a.startPt.y;
-    const lenA = Math.sqrt(dax * dax + day * day);
-
-    for (let j = i + 1; j < arrows.length; j++) {
+    const group = [shapes[i]];
+    const a = dir(shapes[i]), la = Math.hypot(a.x, a.y);
+    for (let j = i + 1; j < shapes.length; j++) {
       if (used.has(j)) continue;
-      const b = arrows[j];
-      const dbx = b.endPt.x - b.startPt.x;
-      const dby = b.endPt.y - b.startPt.y;
-      const lenB = Math.sqrt(dbx * dbx + dby * dby);
-
-      const dotNorm = (lenA > 0 && lenB > 0)
-        ? (dax * dbx + day * dby) / (lenA * lenB)
-        : 1;
-
-      const endDistPx = Math.sqrt(
-        ((a.endPt.x - b.endPt.x) * w) ** 2 +
-        ((a.endPt.y - b.endPt.y) * h) ** 2
-      );
-
-      if (dotNorm >= cosThresh && endDistPx < threshold) {
-        group.push(j);
-        used.add(j);
-      }
+      const b = dir(shapes[j]), lb = Math.hypot(b.x, b.y);
+      const cos = la > 0 && lb > 0 ? (a.x * b.x + a.y * b.y) / (la * lb) : 1;
+      const endDistPx = Math.hypot((shapes[i].end.x - shapes[j].end.x) * w, (shapes[i].end.y - shapes[j].end.y) * h);
+      if (cos >= cosThresh && endDistPx < threshold) { group.push(shapes[j]); used.add(j); }
     }
-
-    const avgStart = {
-      x: group.reduce((s, idx) => s + arrows[idx].startPt.x, 0) / group.length,
-      y: group.reduce((s, idx) => s + arrows[idx].startPt.y, 0) / group.length,
-    };
-    const avgEnd = {
-      x: group.reduce((s, idx) => s + arrows[idx].endPt.x, 0) / group.length,
-      y: group.reduce((s, idx) => s + arrows[idx].endPt.y, 0) / group.length,
-    };
-    groups.push({ count: group.length, avgStart, avgEnd });
+    groups.push(group);
   }
-
   return groups;
 }
 
-export function generateArrows(ctx, drawings, w, h) {
-  if (!drawings || drawings.length === 0) return;
+export const ARROW_STYLE = {
+  single:   { color: '#f97316', width: 2.5 },
+  repeated: { color: '#ef4444', width: 4.5 },
+};
 
-  const clusters = clusterArrows(drawings, w, h);
+// Count badge at the average end of a repeated group
+function countBadge(ctx, group, w, h, color) {
+  const ex = group.reduce((n, s) => n + s.end.x, 0) / group.length * w;
+  const ey = group.reduce((n, s) => n + s.end.y, 0) / group.length * h;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(group.length), ex, ey);
+  ctx.restore();
+}
 
-  // Draw thin orange singles first, then bold red on top
-  const singles  = clusters.filter(c => c.count === 1);
-  const repeated = clusters.filter(c => c.count >= 2);
-
-  singles.forEach(c => {
-    const sx = c.avgStart.x * w;
-    const sy = c.avgStart.y * h;
-    const ex = c.avgEnd.x * w;
-    const ey = c.avgEnd.y * h;
-    drawArrow(ctx, sx, sy, ex, ey, '#f97316', 2);
-  });
-
-  repeated.forEach(c => {
-    const sx = c.avgStart.x * w;
-    const sy = c.avgStart.y * h;
-    const ex = c.avgEnd.x * w;
-    const ey = c.avgEnd.y * h;
-    drawArrow(ctx, sx, sy, ex, ey, '#ef4444', 5);
-
-    // Count badge at endpoint
-    ctx.fillStyle = 'rgba(239,68,68,0.95)';
-    ctx.beginPath();
-    ctx.arc(ex, ey, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(c.count), ex, ey);
+// Every drawing as the line that was drawn (to the 🏐 when placed). Similar
+// directions are drawn thicker in red with a count; singles thin in orange.
+export function generateArrows(ctx, drawings, w, h, style = ARROW_STYLE) {
+  const shapes = (drawings || []).map(attackShape).filter(Boolean);
+  if (!shapes.length) return;
+  const groups = clusterShapes(shapes, w, h);
+  groups.filter(g => g.length === 1).forEach(([s]) => drawShape(ctx, s, w, h, style.single));
+  groups.filter(g => g.length > 1).forEach(g => {
+    g.forEach(s => drawShape(ctx, s, w, h, style.repeated));
+    countBadge(ctx, g, w, h, style.repeated.color);
   });
 }
 
-// 🏐 where the ball landed, for annotated drawings (normalized to opponent-on-top)
+// 🏐 where the ball landed: a bright ring so it reads on the dark court
+export function drawBallAt(ctx, pt, w, h, r = 10) {
+  const x = pt.x * w, y = pt.y * h;
+  ctx.save();
+  // dark disc + thick yellow ring around the emoji, so it stands out on any line or court colour
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r + 1, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = `${Math.round(r * 1.4)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🏐', x, y + 1);
+  ctx.restore();
+}
+
 export function drawBallLandings(ctx, drawings, w, h) {
-  drawings.forEach(raw => {
-    const pt = normalizeDrawing(raw).ballLanding;
-    if (!pt) return;
-    ctx.save();
-    ctx.fillStyle = 'rgba(251,191,36,0.25)';
-    ctx.beginPath(); ctx.arc(pt.x * w, pt.y * h, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🏐', pt.x * w, pt.y * h);
-    ctx.restore();
+  (drawings || []).forEach(raw => {
+    const pt = normalizeDrawing(raw)?.ballLanding;
+    if (pt) drawBallAt(ctx, pt, w, h);
   });
+}
+
+// Small dots where my players stood on the given drawings (red when tagged with an error)
+export function drawDefenceDots(ctx, players, w, h) {
+  ctx.save();
+  for (const p of players) {
+    ctx.fillStyle = p.errors.length ? '#ef4444' : '#60a5fa';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// One rally's board at full size: the line, the 🏐 and the players with their numbers and tags
+export function drawRally(ctx, raw, { w, h, top, bottom, players = [], roster = [], tagLabel = () => '' }) {
+  ctx.clearRect(0, 0, w, h);
+  drawCourtBase(ctx, w, h, top, bottom);
+  const shape = attackShape(raw);
+  if (shape) drawShape(ctx, shape, w, h, { color: '#f97316', width: 3.5 });
+  const ball = normalizeDrawing(raw)?.ballLanding;
+  if (ball) drawBallAt(ctx, ball, w, h, 12);
+  ctx.save();
+  for (const p of players) {
+    const x = p.x * w, y = p.y * h, tagged = p.errors.length > 0;
+    ctx.fillStyle = tagged ? '#7f1d1d' : '#1d4ed8';
+    ctx.strokeStyle = tagged ? '#ef4444' : '#bfdbfe';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(roster.find(r => r.id === p.playerId)?.number ?? ''), x, y);
+    const tags = [...p.errors.map(tagLabel), ...(p.positive ? ['✓'] : [])].filter(Boolean);
+    if (tags.length) {
+      ctx.font = 'bold 10px sans-serif';
+      const text = tags.join(' · ');
+      const tw = ctx.measureText(text).width + 8;
+      ctx.fillStyle = tagged ? '#dc2626' : '#16a34a';
+      ctx.fillRect(x - tw / 2, y + 19, tw, 14);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(text, x, y + 26);
+    }
+  }
+  ctx.restore();
 }

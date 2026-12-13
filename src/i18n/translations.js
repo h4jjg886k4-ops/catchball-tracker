@@ -345,6 +345,11 @@ export const translations = {
   markErrorsFor:       { en: 'Tag an error', he: 'סמן שגיאה' },
   fromBoardTag:        { en: '+1 board tag',  he: 'סימון בלוח +1' },
   excellentDefence:    { en: 'Excellent defence',    he: 'הגנה מצוינת' },
+  // ── Heatmap: rally boards ──
+  showDefencePositions:{ en: 'Show defence positions', he: 'הצג עמדות הגנה' },
+  tapLineForRally:     { en: 'Tap a line to see that rally’s board', he: 'הקישו על קו כדי לראות את הלוח של אותה נקודה' },
+  rallyNoPlayers:      { en: 'No player positions on this board', he: 'אין עמדות שחקנים בלוח הזה' },
+  scoutInvolvedShort:  { en: 'Involved', he: 'מעורב/ת' },
   // ── Scouting mode ──
   matchTypeLabel:      { en: 'Match type', he: 'סוג משחק' },
   matchTypeRegular:    { en: 'Regular', he: 'רגיל' },

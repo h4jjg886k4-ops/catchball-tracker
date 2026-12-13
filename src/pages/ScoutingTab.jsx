@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { drawCourtBase, generateArrows, drawBallLandings } from '../utils/heatmapDraw';
+import { useState } from 'react';
+import AttackHeatmap from '../components/heatmap/AttackHeatmap';
 import {
   scoutPlayerTable, playerDrawings, lostDrawings, lostBreakdown, zoneSplit, playerInsight,
   SCOUT_ZONES, SCOUT_LOST_METHODS,
@@ -18,46 +18,6 @@ function Card({ title, sub, children, ...rest }) {
         {sub && <span className="text-slate-400 text-xs">{sub}</span>}
       </div>
       {children}
-    </div>
-  );
-}
-
-// Court with arrows (repeated directions drawn thicker, with a count) and 🏐 landing
-// spots. Drawings are normalized: analyzed team at the bottom, opponent on top.
-function ScoutCourt({ drawings, topLabel, bottomLabel, testId }) {
-  const ref = useRef(null);
-  const key = drawings.map(d => d.id).join(',');
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const paint = () => {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawCourtBase(ctx, canvas.width, canvas.height, topLabel, bottomLabel);
-      generateArrows(ctx, drawings, canvas.width, canvas.height);
-      drawBallLandings(ctx, drawings, canvas.width, canvas.height);
-    };
-    paint();
-    window.addEventListener('resize', paint);
-    return () => window.removeEventListener('resize', paint);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, topLabel, bottomLabel]);
-  return (
-    <div className="relative w-full max-w-sm mx-auto aspect-[3/4] rounded-lg overflow-hidden" data-scout-court={testId}>
-      <canvas ref={ref} className="absolute inset-0 w-full h-full" />
-    </div>
-  );
-}
-
-function Legend({ t }) {
-  return (
-    <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-slate-400 mt-2">
-      <span className="flex items-center gap-1"><span className="inline-block w-5 h-1 rounded bg-red-500" />{t('scoutLegendRepeated')}</span>
-      <span className="flex items-center gap-1"><span className="inline-block w-5 h-0.5 rounded bg-orange-500" />{t('scoutLegendSingle')}</span>
-      <span>🏐 {t('scoutLegendBall')}</span>
     </div>
   );
 }
@@ -177,8 +137,7 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
                 </button>
               ))}
             </div>
-            <ScoutCourt drawings={pickedDrawings} topLabel={top} bottomLabel={bottom} testId="player" />
-            <Legend t={t} />
+            <AttackHeatmap drawings={pickedDrawings} sets={sets} roster={players} top={top} bottom={bottom} title={t('scoutPlayerHeatmap')} testId="player" t={t} />
             <ZoneSplit split={zoneSplit(pickedDrawings)} t={t} />
           </>
         )}
@@ -207,8 +166,7 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
             </div>
             {lost.length > 0 && (
               <>
-                <ScoutCourt drawings={lost} topLabel={top} bottomLabel={bottom} testId="lost" />
-                <Legend t={t} />
+                <AttackHeatmap drawings={lost} sets={sets} roster={players} top={top} bottom={bottom} title={t('scoutLostTitle')} testId="lost" t={t} />
                 <ZoneSplit split={zoneSplit(lost)} t={t} />
               </>
             )}

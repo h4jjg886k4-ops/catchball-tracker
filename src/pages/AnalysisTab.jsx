@@ -21,7 +21,9 @@ import { HOME_SCORE_EVENTS, OPPONENT_SCORE_EVENTS, OPPONENT_ERROR_REASONS, PLAYE
 import { findDrawingForEvent, playerErrorLabelKey, describePositiveTag, boardErrorTags, describeExcellentDefence } from '../utils/courtAnnotations';
 import { calcServeOutcomes } from '../utils/stats';
 import { setRallies, findRuns, findPhases, runSummary } from '../utils/momentum';
-import { describeManualScore } from '../utils/teamLabels';
+import { describeManualScore, sideLabelsFor } from '../utils/teamLabels';
+import { opponentAttackDrawings } from '../utils/scouting';
+import AttackHeatmap from '../components/heatmap/AttackHeatmap';
 import { scoutEventLabelKey } from '../utils/scouting';
 import EffValue from '../components/ui/EffValue';
 
@@ -68,6 +70,25 @@ function SectionHeader({ title, icon: Icon, action }) {
       </div>
       {action}
     </div>
+  );
+}
+
+// Opponent attacks drawn on the boards (+1, ⛔, older attack boards) for the selected sets
+function AttackHeatmapSection({ currentMatch, sets, t }) {
+  const drawings = sets.flatMap(opponentAttackDrawings);
+  if (!drawings.length) return null;
+  const sides = sideLabelsFor(currentMatch, t);
+  return (
+    <Card>
+      <SectionHeader title={`${t('attackHeatmap')} (${drawings.length})`} icon={MapPin} />
+      <div className="p-3">
+        <AttackHeatmap
+          drawings={drawings} sets={sets} roster={currentMatch.homeTeam.players}
+          top={t('courtSideAttacks', { team: sides.opponent })} bottom={t('courtSideDefense', { team: sides.home })}
+          title={t('attackHeatmap')} thumbnails testId="analysis" t={t}
+        />
+      </div>
+    </Card>
   );
 }
 
@@ -1425,6 +1446,9 @@ export default function AnalysisTab({ currentMatch, selectedSetIdx = null, readO
 
       {/* 10. Front Row Combination Analysis */}
       <FrontRowComboSection combos={frontRowCombos} t={t} />
+
+      {/* 10b. Where the opponent attacks — the drawn lines, tap one for that rally's board */}
+      <AttackHeatmapSection currentMatch={currentMatch} sets={filteredSets} t={t} />
 
       {/* 11. Blocking Zone Weakness Analysis */}
       <BlockingZoneSection zoneStats={blockingZoneStats} combos={frontRowCombos} t={t} />
