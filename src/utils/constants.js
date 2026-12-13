@@ -105,12 +105,12 @@ export function rallyWinner(event) {
   return null;
 }
 
-// Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended)
+// Events that trigger the court attack drawing popup (opponent scored via an attack we could have defended).
+// Steps is a player error like Attack Out: no direction or landing to draw, so no popup.
 export const COURT_DRAW_EVENTS = new Set([
   T.DEFENSE_ERROR,
   T.ATTACK_BLOCKED,
   T.ATTACK_NET_TOUCH,
-  T.ATTACK_STEPS,
   T.SET_ERROR,
   T.BLOCK_MISTAKE,
   T.BLOCK_ERROR,
