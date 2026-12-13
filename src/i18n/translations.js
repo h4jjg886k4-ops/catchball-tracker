@@ -350,6 +350,18 @@ export const translations = {
   tapLineForRally:     { en: 'Tap a line to see that rally’s board', he: 'הקישו על קו כדי לראות את הלוח של אותה נקודה' },
   rallyNoPlayers:      { en: 'No player positions on this board', he: 'אין עמדות שחקנים בלוח הזה' },
   scoutInvolvedShort:  { en: 'Involved', he: 'מעורב/ת' },
+  // ── Attack type (hit / tip over the block) ──
+  attackTypeLabel:     { en: 'Attack type', he: 'סוג התקפה' },
+  attackTypeHit:       { en: 'Hit', he: 'חביטה' },
+  attackTypeTip:       { en: 'Tip over the block', he: 'טיפ מעל הבלוק' },
+  heatmapFilterAll:    { en: 'All', he: 'הכל' },
+  heatmapFilterHits:   { en: 'Hits', he: 'חביטות' },
+  heatmapFilterTips:   { en: 'Tips', he: 'טיפים' },
+  legendTip:           { en: 'tip over the block', he: 'טיפ מעל הבלוק' },
+  legendTipRepeated:   { en: 'repeated tip', he: 'טיפ חוזר' },
+  scoutColTips:        { en: 'Tips', he: 'טיפים' },
+  scoutTipInsight:     { en: '{who} tips {pct}% of their attacks ({n} of {total})', he: '{who}: {pct}% מההתקפות הן טיפ ({n} מתוך {total})' },
+  scoutTipMostly:      { en: ', mostly to the {zone}', he: ', בעיקר לאזור {zone}' },
   // ── Scouting mode ──
   matchTypeLabel:      { en: 'Match type', he: 'סוג משחק' },
   matchTypeRegular:    { en: 'Regular', he: 'רגיל' },

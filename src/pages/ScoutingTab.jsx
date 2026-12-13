@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AttackHeatmap from '../components/heatmap/AttackHeatmap';
 import {
-  scoutPlayerTable, playerDrawings, lostDrawings, lostBreakdown, zoneSplit, playerInsight,
+  scoutPlayerTable, playerDrawings, lostDrawings, lostBreakdown, zoneSplit, playerInsight, playerTipInsight,
   SCOUT_ZONES, SCOUT_LOST_METHODS,
 } from '../utils/scouting';
 
@@ -59,6 +59,11 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
   const insights = rows
     .map(r => ({ player: r.player, ins: playerInsight(sets, r.player.id) }))
     .filter(x => x.ins);
+  const tipInsights = rows
+    .map(r => ({ player: r.player, tip: playerTipInsight(sets, r.player.id) }))
+    .filter(x => x.tip);
+  // "center-front" in the reader's language
+  const zoneCombo = combo => combo.split('-').map(z => t(ZONE_KEY[z]).toLocaleLowerCase()).join('-');
   const top = sideLabels.opponent.toLocaleUpperCase();
   const bottom = sideLabels.home.toLocaleUpperCase();
 
@@ -80,6 +85,7 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
                   <th className="font-semibold px-1">{t('scoutColAce')}</th>
                   <th className="font-semibold px-1">{t('scoutColBlk')}</th>
                   <th className="font-semibold px-1">{t('scoutColLogged')}</th>
+                  <th className="font-semibold px-1">{t('scoutColTips')}</th>
                   <th className="font-semibold px-1">{t('scoutColShare')}</th>
                 </tr>
               </thead>
@@ -93,6 +99,7 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
                     <td className="px-1 text-slate-300">{r.ace}</td>
                     <td className="px-1 text-slate-300">{r.block}</td>
                     <td className="px-1 text-slate-300">{r.attacksLogged}</td>
+                    <td className="px-1 text-purple-300">{r.tips}</td>
                     <td className="px-1 text-slate-300">{r.share !== null ? `${r.share}%` : '—'}</td>
                   </tr>
                 ))}
@@ -103,7 +110,7 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
       </Card>
 
       {/* Insights */}
-      {insights.length > 0 && (
+      {insights.length + tipInsights.length > 0 && (
         <Card title={t('scoutInsightsTitle')} data-scout-insights>
           <ul className="space-y-1">
             {insights.map(({ player, ins }) => (
@@ -112,6 +119,13 @@ export default function ScoutingTab({ match, sets, t, sideLabels }) {
                   ? t('scoutInsightTie', { who: isolate(player), dirs: ins.tied.map(z => t(DIR_KEY[z])).join(t('scoutAnd')), n: ins.n, total: ins.total })
                   : t('scoutInsight', { who: isolate(player), pct: ins.pct, dir: t(DIR_KEY[ins.zone]), n: ins.n, total: ins.total })}
                 {ins.small && <span className="text-amber-400 text-xs"> · ⚠ {t('scoutSmallSample', { n: ins.total })}</span>}
+              </li>
+            ))}
+            {tipInsights.map(({ player, tip }) => (
+              <li key={`tip-${player.id}`} className="text-sm text-purple-200" data-tip-insight>
+                • {t('scoutTipInsight', { who: isolate(player), pct: tip.pct, n: tip.n, total: tip.total })}
+                {tip.zone && t('scoutTipMostly', { zone: zoneCombo(tip.zone) })}
+                {tip.small && <span className="text-amber-400 text-xs"> · ⚠ {t('scoutSmallSample', { n: tip.total })}</span>}
               </li>
             ))}
           </ul>

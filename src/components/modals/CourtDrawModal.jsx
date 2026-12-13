@@ -208,6 +208,9 @@ export default function CourtDrawModal() {
   const scout = pendingCourtDraw?.scout ?? null;
   const isAnnotation = (isManual || !!preTag) && !scout;
   const showBall = isAnnotation || !!scout;
+  // Hit / Tip chips wherever an attack direction is drawn: the +1 and ⛔ boards, and
+  // the Scouting boards (an attack point, or the attack that beat them) — not for an ace
+  const showAttackType = isAnnotation || (!!scout && scout.method !== 'ace');
   const sideLabels = sideLabelsFor(currentMatch, t);
   const courtLabels = { opponent: sideLabels.opponent.toLocaleUpperCase(), home: sideLabels.home.toLocaleUpperCase() };
   const flipped = isFlipped(currentMatch?.courtOrientation);
@@ -221,6 +224,7 @@ export default function CourtDrawModal() {
   const [panelFor, setPanelFor]         = useState(() => preTag?.playerId ?? null);  // player whose error panel is open
   const [ball, setBall]                 = useState(null);  // { x, y } once the 🏐 has been placed
   const [scoutMethod, setScoutMethod]   = useState(null);  // lost point: how it ended (optional)
+  const [attackType, setAttackType]     = useState('hit'); // 'hit' | 'tip' (tip over the block)
   const [involvedId, setInvolvedId]     = useState(null);  // lost point: analyzed-team player involved (optional)
   const dragRef = useRef(null);
 
@@ -428,7 +432,10 @@ export default function CourtDrawModal() {
         ? { ...(scoutMethod ? { method: scoutMethod } : {}), ...(involvedId ? { involvedPlayerId: involvedId } : {}) }
         : {},
     } : {};
-    dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, flipMode: FLIP_MODE_ROTATE, imageData, ...annotations });
+    dispatch({
+      type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, flipMode: FLIP_MODE_ROTATE, imageData, ...annotations,
+      ...(showAttackType ? { attackType } : {}),
+    });
   }
 
   function handleSkip() {
@@ -554,6 +561,23 @@ export default function CourtDrawModal() {
             </button>
           );
         })}
+
+        {/* Attack type, beside the parked 🏐 — one tap; untouched means Hit */}
+        {showAttackType && (
+          <div className="absolute top-2 right-16 z-10 flex rounded-lg overflow-hidden border border-slate-500 shadow-lg text-xs font-bold" role="group" aria-label={t('attackTypeLabel')} data-attack-type>
+            {[['hit', 'attackTypeHit'], ['tip', 'attackTypeTip']].map(([v, key]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={attackType === v}
+                className={`min-h-[36px] px-3 ${attackType === v ? (v === 'tip' ? 'bg-purple-600 text-white' : 'bg-orange-600 text-white') : 'bg-slate-800/90 text-slate-300'}`}
+                onClick={() => setAttackType(v)}
+              >
+                {t(key)}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Ball marker: drag it to where the ball landed / went out */}
         {showBall && (

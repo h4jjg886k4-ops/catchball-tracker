@@ -2,6 +2,14 @@ import { calcPlayerStats, calcSetStats } from './stats';
 import { EVENT_CONFIG } from './constants';
 import { isScoutingMatch, scoutingReport, scoutEventLabelKey } from './scouting';
 
+// 'Hit' / 'Tip over the block' for an event's board drawing ('' when it has none);
+// drawings without attackType (all older ones) count as hits
+function attackTypeFor(set, ev) {
+  const d = [...(set.attackDrawings || []), ...(set.blockingDrawings || [])].find(x => x.eventId === ev.id);
+  if (!d || !(d.paths?.length || d.ballLanding)) return '';
+  return d.attackType === 'tip' ? 'Tip over the block' : 'Hit';
+}
+
 const SCOUT_LOG_LABEL = { scoutAttackPoint: 'Attack point', scoutAcePoint: 'Ace', scoutBlockPoint: 'Block point', scoutOppErrorPoint: 'Opponent error' };
 
 export async function exportToExcel(match, selectedSetIdx = null) {
@@ -73,7 +81,7 @@ export async function exportToExcel(match, selectedSetIdx = null) {
 
   // Events log sheet
   const eventRows = [
-    ['Set', 'Time', 'Player', 'Event', 'Home Score', 'Opp Score'],
+    ['Set', 'Time', 'Player', 'Event', 'Home Score', 'Opp Score', 'Attack type'],
     ...match.sets.flatMap((set, si) =>
       (set.events || []).map(e => {
         const player = players.find(p => p.id === e.playerId);
@@ -85,6 +93,7 @@ export async function exportToExcel(match, selectedSetIdx = null) {
           SCOUT_LOG_LABEL[scoutEventLabelKey(e)] ?? (eventConf ? eventConf.label : e.type),
           e.homeScore,
           e.opponentScore,
+          attackTypeFor(set, e),
         ];
       })
     ),
@@ -190,6 +199,21 @@ export async function exportToPDF(match, selectedSetIdx = null) {
     margin: { left: 14 },
     styles: { fontSize: 9 },
   });
+
+  // Opponent attacks drawn on the boards: hits vs tips over the block
+  const drawn = match.sets.flatMap(s => (s.attackDrawings || []).filter(d => d.side !== 'analyzed' && (d.paths?.length || d.ballLanding)));
+  if (drawn.length) {
+    const tips = drawn.filter(d => d.attackType === 'tip').length;
+    doc.autoTable({
+      startY: doc.lastAutoTable.finalY + 10,
+      head: [['Opponent attacks drawn', 'Hit', 'Tip over the block']],
+      body: [[drawn.length, drawn.length - tips, tips]],
+      theme: 'striped',
+      headStyles: { fillColor: [30, 58, 95] },
+      margin: { left: 14 },
+      styles: { fontSize: 9 },
+    });
+  }
 
   const filename = `${match.homeTeam.name}_vs_${match.opponentTeam.name}_${new Date(match.date).toISOString().split('T')[0]}.pdf`;
   doc.save(filename);

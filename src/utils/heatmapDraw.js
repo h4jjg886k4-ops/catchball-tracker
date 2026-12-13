@@ -136,10 +136,24 @@ export const ARROW_STYLE = {
   repeated: { color: '#ef4444', width: 4.5 },
 };
 
-// Count badge at the average end of a repeated group
+// Tips over the block: dashed, in purple
+export const TIP_STYLE = {
+  single:   { color: '#c084fc', width: 2.5, dash: [7, 5] },
+  repeated: { color: '#a855f7', width: 4.5, dash: [9, 6] },
+};
+
+// Drawings without an attackType (all older ones) count as hits
+export const isTip = d => d?.attackType === 'tip';
+
+// Count badge near the average end of a repeated group — set back along the line
+// so it never hides under the 🏐 drawn at the end
 function countBadge(ctx, group, w, h, color) {
-  const ex = group.reduce((n, s) => n + s.end.x, 0) / group.length * w;
-  const ey = group.reduce((n, s) => n + s.end.y, 0) / group.length * h;
+  const avg = k => group.reduce((n, s) => n + s[k].x, 0) / group.length * w;
+  const avgY = k => group.reduce((n, s) => n + s[k].y, 0) / group.length * h;
+  const sx = avg('start'), sy = avgY('start'), tx = avg('end'), ty = avgY('end');
+  const len = Math.hypot(tx - sx, ty - sy) || 1;
+  const back = Math.min(26, len / 2);
+  const ex = tx - (tx - sx) / len * back, ey = ty - (ty - sy) / len * back;
   ctx.save();
   ctx.fillStyle = color;
   ctx.strokeStyle = '#fff';
@@ -154,9 +168,14 @@ function countBadge(ctx, group, w, h, color) {
 }
 
 // Every drawing as the line that was drawn (to the 🏐 when placed). Similar
-// directions are drawn thicker in red with a count; singles thin in orange.
-export function generateArrows(ctx, drawings, w, h, style = ARROW_STYLE) {
-  const shapes = (drawings || []).map(attackShape).filter(Boolean);
+// directions are drawn thicker with a count; hits orange / red, tips dashed purple.
+export function generateArrows(ctx, drawings, w, h) {
+  drawGroup(ctx, (drawings || []).filter(d => !isTip(d)), w, h, ARROW_STYLE);
+  drawGroup(ctx, (drawings || []).filter(isTip), w, h, TIP_STYLE);
+}
+
+function drawGroup(ctx, drawings, w, h, style) {
+  const shapes = drawings.map(attackShape).filter(Boolean);
   if (!shapes.length) return;
   const groups = clusterShapes(shapes, w, h);
   groups.filter(g => g.length === 1).forEach(([s]) => drawShape(ctx, s, w, h, style.single));

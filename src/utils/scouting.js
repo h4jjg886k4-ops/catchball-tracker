@@ -102,6 +102,7 @@ export function scoutPlayerTable(sets, players) {
       points: own.length,
       ...by,
       attacksLogged: drawings.filter(d => d.method === 'attack' && landingPoint(d)).length,
+      tips: drawings.filter(d => d.method === 'attack' && d.attackType === 'tip').length,
       share: teamPoints ? Math.round(own.length / teamPoints * 100) : null,
     };
   });
@@ -139,6 +140,22 @@ export function playerInsight(sets, playerId) {
   return { zone: tied[0], tied, n: top, total: split.total, pct: split.zones[tied[0]].pct, small: split.small };
 }
 
+// How often a player tips over the block, out of their attack drawings, and the
+// most common landing zone of those tips (by the 🏐): { n, total, pct, zone, small }
+export function playerTipInsight(sets, playerId) {
+  const attacks = playerDrawings(sets, playerId).filter(d => d.method === 'attack');
+  const tips = attacks.filter(d => d.attackType === 'tip');
+  if (!tips.length) return null;
+  const combos = {};
+  for (const d of tips) {
+    const z = zonesForPoint(landingPoint(d));
+    if (z) combos[`${z.side}-${z.depth}`] = (combos[`${z.side}-${z.depth}`] ?? 0) + 1;
+  }
+  const best = Object.entries(combos).sort((a, b) => b[1] - a[1]);
+  const zone = best.length && (best.length === 1 || best[0][1] > best[1][1]) ? best[0][0] : null;
+  return { n: tips.length, total: attacks.length, pct: Math.round(tips.length / attacks.length * 100), zone, small: attacks.length < SMALL_SAMPLE };
+}
+
 // Tables for the Excel / PDF exports (English, like the rest of the exports),
 // for the selected set (null = all sets)
 export function scoutingReport(match, selectedSetIdx = null) {
@@ -154,8 +171,8 @@ export function scoutingReport(match, selectedSetIdx = null) {
     setsLabel,
     teamPoints,
     points: {
-      head: ['#', 'Player', 'Pts', 'Attack', 'Ace', 'Block', 'Attacks logged', 'Share'],
-      rows: rows.map(r => [r.player.number, r.player.name, r.points, r.attack, r.ace, r.block, r.attacksLogged, r.share !== null ? `${r.share}%` : '-']),
+      head: ['#', 'Player', 'Pts', 'Attack', 'Ace', 'Block', 'Attacks logged', 'Tips', 'Share'],
+      rows: rows.map(r => [r.player.number, r.player.name, r.points, r.attack, r.ace, r.block, r.attacksLogged, r.tips, r.share !== null ? `${r.share}%` : '-']),
     },
     zones: {
       head: ['#', 'Player', ...ZONE_HEAD, 'Landing spots'],
@@ -171,7 +188,10 @@ export function scoutingReport(match, selectedSetIdx = null) {
         ? `#${r.player.number} ${r.player.name} has no single favourite direction: ${ins.tied.map(z => DIR[z]).join(' and ')} (${ins.n} each of ${ins.total})`
         : `#${r.player.number} ${r.player.name} scores ${ins.pct}% of their logged points to ${DIR[ins.zone]} (${ins.n} of ${ins.total})`;
       return main + (ins.small ? ' — small sample' : '');
-    }).filter(Boolean),
+    }).filter(Boolean).concat(rows.map(r => {
+      const tip = playerTipInsight(sets, r.player.id);
+      return tip && `#${r.player.number} ${r.player.name} tips ${tip.pct}% of their attacks (${tip.n} of ${tip.total})${tip.zone ? `, mostly to the ${tip.zone}` : ''}${tip.small ? ' — small sample' : ''}`;
+    }).filter(Boolean)),
     lost: {
       total: breakdown.total,
       head: ['How', 'Count', 'Share'],

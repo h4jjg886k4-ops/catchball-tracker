@@ -340,6 +340,8 @@ function reducer(state, action) {
         flipped: !!action.flipped, // raw canvas coords; normalizeDrawing() turns them back for display
         // how the flipped board was turned: 'rotate180' (new) — absent on older, mirrored drawings
         ...(action.flipMode ? { flipMode: action.flipMode } : {}),
+        // 'hit' | 'tip' (tip over the block); older drawings have none and count as hits
+        ...(action.attackType ? { attackType: action.attackType } : {}),
         eventId: pendingCourtDraw.eventId ?? null,
         imageData: action.imageData,
         // Manual +1 annotations (optional) — never affect score or stats
