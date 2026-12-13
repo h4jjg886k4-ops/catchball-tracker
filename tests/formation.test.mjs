@@ -38,13 +38,28 @@ test('no player starts in its old rotation square', () => {
   rotation.forEach((id, i) => assert.ok(!near(pos[id], OLD_SQUARES[i]), `P${i + 1} is back in its old square`));
 });
 
-test('flipped court mirrors the formation vertically', () => {
+test('flipped court turns the formation 180°', () => {
   const normal = defaultPlayerPositions(rotation, false);
   const flipped = defaultPlayerPositions(rotation, true);
   for (const id of rotation) {
-    assert.equal(flipped[id].x, normal[id].x);
-    assert.ok(Math.abs(flipped[id].y - (1 - normal[id].y)) < 1e-9);
+    assert.ok(Math.abs(flipped[id].x - (1 - normal[id].x)) < 1e-9, `${id} x`);
+    assert.ok(Math.abs(flipped[id].y - (1 - normal[id].y)) < 1e-9, `${id} y`);
   }
+});
+
+test('team at the bottom: P4 left, P3 center, P2 right at the net; P5 left, P6 center, P1 right at the back', () => {
+  const p = defaultPlayerPositions(rotation, false);
+  assert.ok(p.p4.x < p.p3.x && p.p3.x < p.p2.x, 'net: P4 < P3 < P2');
+  assert.ok(p.p5.x < p.p6.x && p.p6.x < p.p1.x, 'back: P5 < P6 < P1');
+  assert.ok(p.p4.y < p.p6.y, 'net row above the back row');
+});
+
+test('team at the top: P4 right, P3 center, P2 left at the net; P1 left, P6 center, P5 right at the back', () => {
+  const p = defaultPlayerPositions(rotation, true);
+  assert.ok(p.p2.x < p.p3.x && p.p3.x < p.p4.x, 'net: P2 < P3 < P4 (P4 on the right)');
+  assert.ok(p.p1.x < p.p6.x && p.p6.x < p.p5.x, 'back: P1 < P6 < P5 (P1 on the left)');
+  assert.ok(p.p4.y > p.p6.y, 'net row below the back row (the net is in the middle)');
+  for (const pt of Object.values(p)) assert.ok(pt.y < 0.5, 'my team in the top half');
 });
 
 test('each rotation slot keeps its identity', () => {

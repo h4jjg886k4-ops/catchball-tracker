@@ -337,7 +337,9 @@ function reducer(state, action) {
         paths: action.paths,
         startPoint: action.startPoint ?? null,
         endPoint: action.endPoint,
-        flipped: !!action.flipped, // raw canvas coords; normalizeDrawing() mirrors Y for display
+        flipped: !!action.flipped, // raw canvas coords; normalizeDrawing() turns them back for display
+        // how the flipped board was turned: 'rotate180' (new) — absent on older, mirrored drawings
+        ...(action.flipMode ? { flipMode: action.flipMode } : {}),
         eventId: pendingCourtDraw.eventId ?? null,
         imageData: action.imageData,
         // Manual +1 annotations (optional) — never affect score or stats

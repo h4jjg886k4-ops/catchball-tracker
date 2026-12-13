@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Undo2, Trash2, Check, ArrowUpDown, X, Tag } from 'lucide-react';
 import { useMatch } from '../../context/MatchContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { COURT_ORIENTATION, isFlipped, mirrorPaths, mirrorPoint } from '../../utils/courtOrientation';
+import { COURT_ORIENTATION, FLIP_MODE_ROTATE, isFlipped, rotatePaths, rotatePoint } from '../../utils/courtOrientation';
 import {
   PLAYER_ERROR_TYPES, defaultPlayerPositions,
 } from '../../utils/courtAnnotations';
@@ -78,7 +78,7 @@ function drawPlayerMarkers(ctx, w, h, markers) {
   });
 }
 
-// flipped: my team on top, opponent at the bottom — mirrors labels and zone numbers vertically
+// flipped: my team on top, the court turned 180° — labels swap, zone numbers rotate (P4 on the right)
 function drawCourt(ctx, w, h, labels, flipped = false) {
   ctx.fillStyle = COURT_COLOR;
   ctx.fillRect(0, 0, w, h);
@@ -146,7 +146,7 @@ function drawCourt(ctx, w, h, labels, flipped = false) {
   ctx.font = `bold ${Math.max(11, w / 22)}px sans-serif`;
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
   zoneLabels.forEach(({ z, x, y }) => {
-    ctx.fillText(z, x, flipped ? h - y : y);
+    ctx.fillText(z, flipped ? w - x : x, flipped ? h - y : y);
   });
 }
 
@@ -384,12 +384,12 @@ export default function CourtDrawModal() {
       : [...prev, { playerId, errorType }]);
   }
 
-  // Mirror any lines already drawn so they stay on the same spot of the court
+  // Turn everything already on the board with the court, so it stays on the same spot of the court
   function handleFlip() {
-    setPaths(prev => mirrorPaths(prev));
+    setPaths(prev => rotatePaths(prev));
     setCurrentPath(null);
-    setPlayerPos(prev => Object.fromEntries(Object.entries(prev).map(([id, pt]) => [id, mirrorPoint(pt)])));
-    setBall(prev => (prev ? mirrorPoint(prev) : prev));
+    setPlayerPos(prev => Object.fromEntries(Object.entries(prev).map(([id, pt]) => [id, rotatePoint(pt)])));
+    setBall(prev => (prev ? rotatePoint(prev) : prev));
     dispatch({
       type: 'SET_COURT_ORIENTATION',
       orientation: flipped ? COURT_ORIENTATION.NORMAL : COURT_ORIENTATION.FLIPPED,
@@ -428,7 +428,7 @@ export default function CourtDrawModal() {
         ? { ...(scoutMethod ? { method: scoutMethod } : {}), ...(involvedId ? { involvedPlayerId: involvedId } : {}) }
         : {},
     } : {};
-    dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, imageData, ...annotations });
+    dispatch({ type: 'SAVE_ATTACK_DRAWING', id, paths, startPoint, endPoint, flipped, flipMode: FLIP_MODE_ROTATE, imageData, ...annotations });
   }
 
   function handleSkip() {

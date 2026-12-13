@@ -1,7 +1,7 @@
 // Player annotations on the manual "+1 opponent" court popup.
 // Errors tagged here live only on the drawing — they never create events or change the score.
 import { EVENT_TYPES as T, OPPONENT_SCORE_EVENTS } from './constants';
-import { mirrorPoint } from './courtOrientation';
+import { rotatePoint } from './courtOrientation';
 
 export const PLAYER_ERROR_TYPES = [
   { type: T.DEFENSE_ERROR,          labelKey: 'annotDefenceError',       shortKey: 'annotDefenceShort' },
@@ -25,12 +25,13 @@ export const DEFENSIVE_FORMATION = [
   { x: 0.50, y: 0.88 }, // P6 — back line, centered
 ];
 
-// { [playerId]: { x, y } } for everyone in the rotation, in the canvas's current orientation
+// { [playerId]: { x, y } } for everyone in the rotation, in the canvas's current
+// orientation. Flipped = my team at the top, the court turned 180° (P4 on the right).
 export function defaultPlayerPositions(rotation, flipped) {
   const positions = {};
   (rotation || []).forEach((id, i) => {
     if (!id || !DEFENSIVE_FORMATION[i]) return;
-    positions[id] = flipped ? mirrorPoint(DEFENSIVE_FORMATION[i]) : { ...DEFENSIVE_FORMATION[i] };
+    positions[id] = flipped ? rotatePoint(DEFENSIVE_FORMATION[i]) : { ...DEFENSIVE_FORMATION[i] };
   });
   return positions;
 }
