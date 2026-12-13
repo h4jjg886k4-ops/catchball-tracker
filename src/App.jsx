@@ -11,21 +11,15 @@ import LiveMatchPage from './pages/LiveMatchPage';
 import StatsPage from './pages/StatsPage';
 import HistoryPage from './pages/HistoryPage';
 import SharedMatchPage from './pages/SharedMatchPage';
+import LangButton from './components/ui/LangButton';
 
 // Public read-only share links (/share/:token) bypass login entirely
 const shareToken = window.location.pathname.match(/^\/share\/([^/]+)\/?$/)?.[1] ?? null;
 
+// The floating language switch — the setup screen has it in its header instead
 function LangToggle() {
-  const { lang, setLang, t } = useLanguage();
-  return (
-    <button
-      onClick={() => setLang(lang === 'en' ? 'he' : 'en')}
-      className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-[calc(env(safe-area-inset-left)+0.5rem)] z-50 px-3 py-1 rounded-full bg-slate-700 border border-slate-600 text-slate-200 text-sm font-bold hover:bg-slate-600 transition-colors shadow-lg"
-      style={{ direction: 'ltr' }}
-    >
-      {t('langToggleLabel')}
-    </button>
-  );
+  const view = useMatch().state.view;
+  return view === VIEWS.SETUP ? null : <LangButton />;
 }
 
 function AppContent() {
@@ -98,7 +92,7 @@ export default function App() {
         <div className="dark">
           {shareToken ? (
             <>
-              <LangToggle />
+              <LangButton />
               <SharedMatchPage token={decodeURIComponent(shareToken)} />
             </>
           ) : (

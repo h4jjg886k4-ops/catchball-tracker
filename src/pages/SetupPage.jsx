@@ -8,6 +8,7 @@ import { saveTeamFS } from '../utils/firestore';
 import { POSITIONS, VIEWS } from '../utils/constants';
 import { resolveSideLabels } from '../utils/teamLabels';
 import { SCOUTING } from '../utils/scouting';
+import LangButton from '../components/ui/LangButton';
 
 const POSITION_LIST = Object.values(POSITIONS);
 
@@ -315,7 +316,8 @@ export default function SetupPage() {
         >
           <ArrowLeft size={18} />
         </button>
-        <h1 className="text-white font-bold text-xl">{t('matchSetup')}</h1>
+        <h1 className="text-white font-bold text-xl flex-1 min-w-0 truncate">{t('matchSetup')}</h1>
+        <LangButton inline />
       </div>
 
       {/* Tabs */}
